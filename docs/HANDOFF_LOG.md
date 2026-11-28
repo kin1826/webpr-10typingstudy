@@ -4,6 +4,20 @@
 
 C01 và U01 ở READY. Mở Codex trong ../TypePX-codex với docs/prompts/CODEX_CORE.md và Gemini trong ../TypePX-gemini với docs/prompts/GEMINI_FRONTEND.md. Worker chạy npm ci trong worktree trước khi code. Đầu ra đầu tiên cần review là trace IME và wireframe Test.
 
+## Review C01 và U01 · 28/11/2026
+
+C01 có thay đổi trong worktree Codex. Leader chạy lại lint, typecheck, 17 test và production build, tất cả đạt. Trace bàn giao ghi nhận Telex macOS/Chrome. Còn một lỗi adapter cần sửa trước khi merge. Với textarea gắn bindTypingInput, nhập “ab”, đặt selection ở đầu rồi gõ “x”: DOM và Core chấp nhận “xab”, selectionStart=1 còn snapshot.caret=3. Codex cần thực thi quy tắc sửa ở cuối cho thao tác thường, giữ đường IME thay hậu tố, thêm regression cho selection và chạy lại các gate. Chưa mở C02.
+
+U01 chưa có thay đổi so với baseline trong worktree Gemini. Cần xem wireframe đã trình trong Antigravity, PO duyệt hướng thiết kế, rồi nghiệm thu shell/theme/mock bằng UI thật trước khi mở U02.
+
 ## Mẫu gửi Leader khi kết thúc task
 
 Ghi đủ ID, nội dung đã làm, file thêm, file sửa, quyết định kỹ thuật, public interface, lệnh test, kết quả thực tế, lỗi/giới hạn, dependency phát sinh, thay đổi contract đề nghị, commit đề xuất và việc tiếp theo. Thêm branch/HEAD hoặc diff để review. Với UI kèm ảnh desktop/mobile; với IME kèm môi trường và trace. Leader ghi quyết định review, lần kiểm tra lại và commit tích hợp tại đây.
+
+## Nghiệm thu kỹ thuật Phase 01
+
+C01 (2158f6a) đã sửa lỗi selection. Các ca chỉnh ở đầu, khôi phục caret và IME thay hậu tố đạt. Trace thực tế có Telex macOS/Chrome; Windows/VNI còn cần xác minh. C01 DONE, C02 READY.
+
+U01 (f35f296) đã tích hợp để PO xem. Chạy npm run dev và mở /test để xem shell với adapter mẫu trong bộ nhớ. Production vẫn dùng entry baseline cho tới I02. Khi nối Core thật, U02 cần dùng bindTypingInput và kiểm tra lifecycle controller trong StrictMode. Chờ PO duyệt giao diện trước khi mở U02.
+
+Leader chạy lại lint, typecheck, 33 unit/component test, build và 1 E2E production baseline. Preview được kiểm tra bằng Chromium ở chiều rộng 1280 và 390 px: hiển thị timer, đổi theme, mở/đóng Settings, chuyển EN và gõ; hai kích thước đều vừa chiều ngang.
