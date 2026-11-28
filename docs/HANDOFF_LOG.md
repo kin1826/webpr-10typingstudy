@@ -31,3 +31,7 @@ PO đã thử và duyệt màn Test với bố cục giữa trang, khóa từ sa
 C02 và U02 đã tích hợp qua createTypePX và ServicesProvider cho cả dev và production. Lint, typecheck, 54 unit/component test, build và 3 E2E đạt. Playwright dùng clock điều khiển để kiểm tra hết 60 giây sau khi blur, khóa từ sai/đúng theo core (E2E thử từ đúng), lưu kết quả đúng một lần, 60 mẫu và đọc lại sau reload ở VI/EN. Telex macOS có trace C01; VNI/Windows thực tế còn mở. Bundle JS production 751,65 kB trước gzip; theo dõi tại mốc polish.
 
 C03 và U03 READY để dựng một chương Study pilot. Codex phụ trách lesson, mapping, progress; Gemini phụ trách danh mục, bài luyện, bàn phím và hai bàn tay theo mapping.
+
+## 29/11/2026 · Tiếp tục Phase 03
+
+PO xác nhận đã sửa xong lỗi ViKey. Hai worktree đã có bản sửa 368adb2. C03 và U03 ở READY. Chương pilot đề xuất gồm ba bài từ nhận biết F/J đến phối hợp với Space. Hai brief nằm trong docs/prompts/C03_CORE.md và docs/prompts/U03_FRONTEND.md. Khi hai phiên bàn giao, Leader kiểm tra học hết chương, làm lại và khôi phục tiến độ sau reload trên service thật tại I03.
