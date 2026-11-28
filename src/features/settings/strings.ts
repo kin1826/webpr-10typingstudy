@@ -1,4 +1,4 @@
-import type { Language } from '../../contracts'
+import type { Finger, Language } from '../../contracts'
 
 export interface UIStrings {
   navLabel: string
@@ -29,7 +29,45 @@ export interface UIStrings {
   tabHint: string
   footer: string
   studyHeading: string
-  studyPlaceholder: string
+  studyCatalogSubtitle: string
+  studyEmptyCatalog: string
+  studyInvalidLessonNotice: string
+  studyChapterProgress: string
+  studyTargetAccuracyNote: string
+  studyKeysLabel: string
+  studyAttemptsLabel: string
+  studyBestAccuracyLabel: string
+  studyNoScoreYet: string
+  studyStatusNotStarted: string
+  studyStatusInProgress: string
+  studyStatusCompleted: string
+  studyStartLesson: string
+  studyContinueLesson: string
+  studyRetryLesson: string
+  studyBackToCatalog: string
+  studyPrevLesson: string
+  studyNextLesson: string
+  studyProgressLabel: string
+  studyErrorsLabel: string
+  studyPassTitle: string
+  studyPassSubtitle: string
+  studyRetryTitle: string
+  studyRetrySubtitle: string
+  studyMobileNotice: string
+  studyInputAreaLabel: string
+  studyKeyboardLabel: string
+  studyHandsLabel: string
+  studyTargetKeyPrefix: string
+  studyShiftHint: string
+  studyTactileBumpHint: string
+  studyLegendNext: string
+  studyLegendLesson: string
+  studyLegendPressed: string
+  studyLegendWrong: string
+  studyHandLeft: string
+  studyHandRight: string
+  studyHandEither: string
+  studyFingers: Record<Finger, string>
   gamesHeading: string
   gamesPlaceholder: string
   backToTest: string
@@ -103,8 +141,55 @@ const VI_STRINGS: UIStrings = {
   tabHint: 'Nhấn Tab để quay lại vùng gõ',
   footer: 'TypePX — Kiểm tra tốc độ gõ 60 giây',
   studyHeading: 'Study',
-  studyPlaceholder:
-    'Lộ trình học gõ 10 ngón với bàn phím ảo và minh họa hai tay sẽ được mở ở bước tiếp theo.',
+  studyCatalogSubtitle:
+    'Chọn bất kỳ bài học nào để luyện gõ 10 ngón. Đạt từ 95% độ chính xác để hoàn thành bài.',
+  studyEmptyCatalog: 'Chưa có bài học nào trong chương trình.',
+  studyInvalidLessonNotice:
+    'Không tìm thấy bài học được yêu cầu, đã quay về danh mục.',
+  studyChapterProgress: 'bài hoàn thành',
+  studyTargetAccuracyNote: 'Mục tiêu đạt: 95%',
+  studyKeysLabel: 'Phím trọng tâm',
+  studyAttemptsLabel: 'Số lần học',
+  studyBestAccuracyLabel: 'Tốt nhất',
+  studyNoScoreYet: 'Chưa có',
+  studyStatusNotStarted: 'Chưa học',
+  studyStatusInProgress: 'Đang học',
+  studyStatusCompleted: 'Hoàn thành',
+  studyStartLesson: 'Bắt đầu học',
+  studyContinueLesson: 'Học tiếp',
+  studyRetryLesson: 'Học lại',
+  studyBackToCatalog: 'Danh mục',
+  studyPrevLesson: 'Bài trước',
+  studyNextLesson: 'Bài tiếp theo',
+  studyProgressLabel: 'Tiến độ',
+  studyErrorsLabel: 'Số lỗi',
+  studyPassTitle: 'Hoàn thành bài học',
+  studyPassSubtitle: 'Bạn đã đạt ngưỡng 95% độ chính xác.',
+  studyRetryTitle: 'Chưa đạt 95% độ chính xác',
+  studyRetrySubtitle:
+    'Hãy ưu tiên gõ chậm, đúng ngón tay ở các phím có gờ và thử lại.',
+  studyMobileNotice:
+    'Chế độ Study thiết kế cho bàn phím vật lý để luyện đủ 10 ngón. Trên điện thoại hoặc màn cảm ứng, bạn vẫn có thể xem hướng dẫn phím, ngón tay và thử bài học.',
+  studyInputAreaLabel: 'Vùng nhập bài luyện gõ 10 ngón',
+  studyKeyboardLabel: 'Bàn phím ảo QWERTY và hướng dẫn vị trí phím',
+  studyHandsLabel: 'Minh họa hai bàn tay và ngón gõ khuyến nghị',
+  studyTargetKeyPrefix: 'Phím tiếp theo',
+  studyShiftHint: 'Giữ thêm phím Shift đối diện',
+  studyTactileBumpHint: 'gờ định vị',
+  studyLegendNext: 'Cần gõ',
+  studyLegendLesson: 'Trong bài',
+  studyLegendPressed: 'Đang nhấn',
+  studyLegendWrong: 'Nhấn nhầm',
+  studyHandLeft: 'Tay trái',
+  studyHandRight: 'Tay phải',
+  studyHandEither: 'Hai ngón cái',
+  studyFingers: {
+    pinky: 'Ngón út',
+    ring: 'Ngón áp út',
+    middle: 'Ngón giữa',
+    index: 'Ngón trỏ',
+    thumb: 'Ngón cái',
+  },
   gamesHeading: 'Games',
   gamesPlaceholder:
     'Chế độ trò chơi luyện gõ (Letter Rain, Typing Race) sẽ được mở sau khi hoàn tất Test và Study.',
@@ -180,8 +265,55 @@ const EN_STRINGS: UIStrings = {
   tabHint: 'Press Tab to return to the typing area',
   footer: 'TypePX — 60-second typing speed test',
   studyHeading: 'Study',
-  studyPlaceholder:
-    'Ten-finger typing lessons with an interactive keyboard and hand guide will be added in the Study milestone.',
+  studyCatalogSubtitle:
+    'Pick any lesson to practice ten-finger typing. Reach at least 95% accuracy to complete it.',
+  studyEmptyCatalog: 'No lessons are available yet.',
+  studyInvalidLessonNotice:
+    'The requested lesson was not found. Returned to the catalog.',
+  studyChapterProgress: 'lessons completed',
+  studyTargetAccuracyNote: 'Pass target: 95%',
+  studyKeysLabel: 'Focus keys',
+  studyAttemptsLabel: 'Attempts',
+  studyBestAccuracyLabel: 'Best',
+  studyNoScoreYet: 'None yet',
+  studyStatusNotStarted: 'Not started',
+  studyStatusInProgress: 'In progress',
+  studyStatusCompleted: 'Completed',
+  studyStartLesson: 'Start lesson',
+  studyContinueLesson: 'Continue',
+  studyRetryLesson: 'Practice again',
+  studyBackToCatalog: 'Catalog',
+  studyPrevLesson: 'Previous lesson',
+  studyNextLesson: 'Next lesson',
+  studyProgressLabel: 'Progress',
+  studyErrorsLabel: 'Errors',
+  studyPassTitle: 'Lesson completed',
+  studyPassSubtitle: 'You reached the 95% accuracy target.',
+  studyRetryTitle: 'Below 95% accuracy',
+  studyRetrySubtitle:
+    'Focus on steady accuracy and recommended finger placement, then try again.',
+  studyMobileNotice:
+    'Study lessons are built for a physical keyboard and ten-finger placement. On touch devices you can still preview finger guides and practice.',
+  studyInputAreaLabel: 'Ten-finger typing lesson input area',
+  studyKeyboardLabel: 'Virtual QWERTY keyboard and finger guide',
+  studyHandsLabel: 'Two-hand SVG diagram showing recommended finger',
+  studyTargetKeyPrefix: 'Next key',
+  studyShiftHint: 'Hold the opposite Shift key',
+  studyTactileBumpHint: 'tactile bump',
+  studyLegendNext: 'Next key',
+  studyLegendLesson: 'In lesson',
+  studyLegendPressed: 'Pressed',
+  studyLegendWrong: 'Wrong key',
+  studyHandLeft: 'Left hand',
+  studyHandRight: 'Right hand',
+  studyHandEither: 'Either thumb',
+  studyFingers: {
+    pinky: 'Pinky',
+    ring: 'Ring',
+    middle: 'Middle',
+    index: 'Index',
+    thumb: 'Thumb',
+  },
   gamesHeading: 'Games',
   gamesPlaceholder:
     'Typing games (Letter Rain and Typing Race) will open after Test and Study are complete.',

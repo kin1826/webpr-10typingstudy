@@ -41,4 +41,3 @@ export function playKeystrokeSound(isError = false): boolean {
     return false
   }
 }
-

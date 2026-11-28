@@ -12,6 +12,7 @@ export function AppRoutes() {
         <Route path="/" element={<Navigate replace to="/test" />} />
         <Route path="/test" element={<TestRoute />} />
         <Route path="/study" element={<StudyRoute />} />
+        <Route path="/study/:lessonId" element={<StudyRoute />} />
         <Route path="/games" element={<GamesRoute />} />
         <Route path="*" element={<NotFoundRoute />} />
       </Route>

@@ -18,6 +18,11 @@
   --extra-bg: #fee2e2;
   --extra-text: #b91c1c;
   --shadow-popover: 0 8px 24px rgba(24, 24, 27, 0.08);
+  --finger-pinky: #db2777;
+  --finger-ring: #d97706;
+  --finger-middle: #059669;
+  --finger-index: #2563eb;
+  --finger-thumb: #4f46e5;
 }
 
 [data-theme='dark'] {
@@ -39,6 +44,11 @@
   --extra-bg: #2a1618;
   --extra-text: #fca5a5;
   --shadow-popover: 0 12px 28px rgba(0, 0, 0, 0.4);
+  --finger-pinky: #f472b6;
+  --finger-ring: #fbbf24;
+  --finger-middle: #34d399;
+  --finger-index: #a3e635;
+  --finger-thumb: #818cf8;
 }
 
 :root {

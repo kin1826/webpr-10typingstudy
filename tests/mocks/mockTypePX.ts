@@ -7,6 +7,7 @@ import type {
   InputAction,
   KeyboardMapping,
   Language,
+  Lesson,
   LessonChapter,
   LessonProgress,
   MetricsSample,
@@ -32,6 +33,8 @@ export interface MockTypePXOptions {
   settings?: Partial<UserSettings>
   initialSession?: TypingSession
   history?: Partial<Record<Language, TypingResult[]>>
+  chapters?: readonly LessonChapter[]
+  keyboard?: readonly KeyboardMapping[]
   progress?: LessonProgress[]
   storageIssue?: StorageIssue | null
   durationMs?: number
@@ -47,6 +50,8 @@ function rotateWords(words: readonly string[], offset: number): string {
 
 export function createMockTypePX(options: MockTypePXOptions = {}): TypePX {
   const durationMs = options.durationMs ?? 60_000
+  const chapters = options.chapters ?? MOCK_CHAPTERS
+  const keyboard = options.keyboard ?? MOCK_KEYBOARD
   let settings: UserSettings = {
     ...DEFAULT_MOCK_SETTINGS,
     ...options.settings,
@@ -54,6 +59,7 @@ export function createMockTypePX(options: MockTypePXOptions = {}): TypePX {
   const progressMap = new Map<string, LessonProgress>(
     (options.progress ?? []).map((item) => [item.lessonId, item]),
   )
+  const savedProgressResultIds = new Set<string>()
   const historyMap: Record<Language, TypingResult[]> = {
     vi: [...(options.history?.vi ?? [])],
     en: [...(options.history?.en ?? [])],
@@ -61,8 +67,68 @@ export function createMockTypePX(options: MockTypePXOptions = {}): TypePX {
   const storageIssue: StorageIssue | null = options.storageIssue ?? null
   let sessionCounter = 0
 
+  function findLesson(lessonId: string): Lesson | undefined {
+    for (const chapter of chapters) {
+      const found = chapter.lessons.find((lesson) => lesson.id === lessonId)
+      if (found) return found
+    }
+    return undefined
+  }
+
+  function createStudySnapshot(lesson: Lesson, id: string): TypingSession {
+    const target = lesson.stages.join(' ').normalize('NFC')
+    return {
+      id,
+      phase: 'ready',
+      config: { mode: 'study', lessonId: lesson.id },
+      target,
+      committed: '',
+      preview: null,
+      caret: 0,
+      focused: false,
+      remainingMs: null,
+      metrics: {
+        wpm: 0,
+        rawWpm: 0,
+        cpm: 0,
+        accuracy: 0,
+        consistency: 0,
+        entered: 0,
+        correct: 0,
+        incorrect: 0,
+        extra: 0,
+        skipped: 0,
+        correctedErrors: 0,
+      },
+      marks: graphemes(target).map(() => 'pending'),
+      result: null,
+    }
+  }
+
   function buildSessionController(config: SessionConfig): SessionController {
-    const language: Language = config.mode === 'test' ? config.language : 'en'
+    const isStudy = config.mode === 'study'
+    const studyLesson = isStudy ? findLesson(config.lessonId) : undefined
+    if (isStudy && !studyLesson) {
+      throw new Error(`Unknown lesson: ${config.lessonId}`)
+    }
+    if (studyLesson) {
+      const prev = progressMap.get(studyLesson.id)
+      if (!prev) {
+        progressMap.set(studyLesson.id, {
+          lessonId: studyLesson.id,
+          attempts: 0,
+          bestAccuracy: 0,
+          status: 'in-progress',
+        })
+      }
+    }
+
+    const language: Language = studyLesson
+      ? studyLesson.language
+      : config.mode === 'test'
+        ? config.language
+        : 'en'
+
     const listeners = new Set<() => void>()
     let resetCount = 0
     let disposed = false
@@ -76,17 +142,24 @@ export function createMockTypePX(options: MockTypePXOptions = {}): TypePX {
     let snapshot: TypingSession =
       options.initialSession &&
       options.initialSession.config.mode === config.mode &&
-      (config.mode !== 'test' ||
-        (options.initialSession.config.mode === 'test' &&
-          options.initialSession.config.language === config.language))
+      (config.mode === 'test'
+        ? options.initialSession.config.mode === 'test' &&
+          options.initialSession.config.language === config.language
+        : options.initialSession.config.mode === 'study' &&
+          options.initialSession.config.lessonId === config.lessonId)
         ? options.initialSession
-        : {
-            ...createReadySessionSnapshot(
-              language,
-              `mock-${config.mode}-${++sessionCounter}`,
-            ),
-            remainingMs: durationMs,
-          }
+        : studyLesson
+          ? createStudySnapshot(
+              studyLesson,
+              `mock-study-${++sessionCounter}`,
+            )
+          : {
+              ...createReadySessionSnapshot(
+                language,
+                `mock-${config.mode}-${++sessionCounter}`,
+              ),
+              remainingMs: durationMs,
+            }
 
     function stopTimer() {
       if (timerId !== null) {
@@ -101,9 +174,12 @@ export function createMockTypePX(options: MockTypePXOptions = {}): TypePX {
       }
     }
 
-    function finishSession() {
+    function finishSession(elapsedOverrideMs?: number) {
       stopTimer()
-      const minutes = durationMs / 60_000
+      const elapsedMs = isStudy
+        ? Math.max(1000, elapsedOverrideMs ?? 15_000)
+        : durationMs
+      const minutes = elapsedMs / 60_000
       const wpm = minutes > 0 ? snapshot.metrics.correct / (5 * minutes) : 0
       const rawWpm = minutes > 0 ? snapshot.metrics.entered / (5 * minutes) : 0
       const cpm = minutes > 0 ? snapshot.metrics.correct / minutes : 0
@@ -111,12 +187,16 @@ export function createMockTypePX(options: MockTypePXOptions = {}): TypePX {
         snapshot.metrics.entered === 0
           ? 0
           : Math.max(
-              0,
-              (100 * (snapshot.metrics.entered - errorCount)) /
-                snapshot.metrics.entered,
-            )
+            0,
+            (100 * (snapshot.metrics.entered - errorCount)) /
+            snapshot.metrics.entered,
+          )
       const consistency =
-        samples.length > 0 ? 90 : snapshot.metrics.entered > 0 ? 88 : 0
+        samples.length > 0
+          ? 90
+          : snapshot.metrics.entered > 0
+            ? 88
+            : 0
       const metrics = {
         ...snapshot.metrics,
         wpm,
@@ -130,7 +210,7 @@ export function createMockTypePX(options: MockTypePXOptions = {}): TypePX {
         config: snapshot.config,
         language,
         endedAt: new Date().toISOString(),
-        elapsedMs: durationMs,
+        elapsedMs,
         metrics,
         samples: [...samples],
         errorsByCharacter: { ...errorsByCharacter },
@@ -139,7 +219,7 @@ export function createMockTypePX(options: MockTypePXOptions = {}): TypePX {
         ...snapshot,
         phase: 'finished',
         preview: null,
-        remainingMs: 0,
+        remainingMs: isStudy ? null : 0,
         metrics,
         result,
       }
@@ -147,6 +227,10 @@ export function createMockTypePX(options: MockTypePXOptions = {}): TypePX {
     }
 
     function startTimerIfNeeded() {
+      if (isStudy) {
+        if (startedAtMs === null) startedAtMs = Date.now()
+        return
+      }
       if (timerId !== null || disposed || snapshot.phase === 'finished') return
       startedAtMs = Date.now()
       timerId = setInterval(() => {
@@ -219,7 +303,7 @@ export function createMockTypePX(options: MockTypePXOptions = {}): TypePX {
           (ch) => ch === ' ' || !/\s/u.test(ch),
         )
         const { accepted, marks, word, position, correct, incorrect, extra } =
-          compareText(input, targetWords, () => {})
+          compareText(input, targetWords, () => { })
         const nextCommitted = accepted.join('')
         if (nextCommitted === snapshot.committed && snapshot.preview === null) {
           return
@@ -243,6 +327,15 @@ export function createMockTypePX(options: MockTypePXOptions = {}): TypePX {
           }
         }
 
+        if (accepted.length > 0) {
+          startTimerIfNeeded()
+        }
+
+        const elapsedMinutes =
+          startedAtMs !== null
+            ? Math.max(1000, Date.now() - startedAtMs) / 60_000
+            : 15_000 / 60_000
+
         snapshot = {
           ...snapshot,
           phase: accepted.length > 0 ? 'running' : snapshot.phase,
@@ -252,6 +345,11 @@ export function createMockTypePX(options: MockTypePXOptions = {}): TypePX {
           marks,
           metrics: {
             ...snapshot.metrics,
+            wpm: isStudy ? correct / (5 * elapsedMinutes) : snapshot.metrics.wpm,
+            rawWpm: isStudy
+              ? entered / (5 * elapsedMinutes)
+              : snapshot.metrics.rawWpm,
+            cpm: isStudy ? correct / elapsedMinutes : snapshot.metrics.cpm,
             entered,
             correct,
             incorrect,
@@ -262,9 +360,19 @@ export function createMockTypePX(options: MockTypePXOptions = {}): TypePX {
                 : Math.max(0, (100 * (entered - errorCount)) / entered),
           },
         }
-        if (accepted.length > 0) {
-          startTimerIfNeeded()
+
+        if (
+          isStudy &&
+          word === targetWords.length - 1 &&
+          position === (targetWords[word]?.length ?? 0) &&
+          pending === 0
+        ) {
+          finishSession(
+            startedAtMs !== null ? Date.now() - startedAtMs : 15_000,
+          )
+          return
         }
+
         notify()
       }
     }
@@ -280,6 +388,19 @@ export function createMockTypePX(options: MockTypePXOptions = {}): TypePX {
         delete errorsByCharacter[key]
       }
       resetCount += 1
+
+      if (studyLesson) {
+        snapshot = {
+          ...createStudySnapshot(
+            studyLesson,
+            `mock-study-${++sessionCounter}`,
+          ),
+          focused: snapshot.focused,
+        }
+        notify()
+        return
+      }
+
       const pool = language === 'vi' ? MOCK_VI_WORDS : MOCK_EN_WORDS
       const target = rotateWords(pool, resetCount * 3)
       const marks = graphemes(target).map(() => 'pending' as const)
@@ -305,7 +426,7 @@ export function createMockTypePX(options: MockTypePXOptions = {}): TypePX {
     return {
       getSnapshot: () => snapshot,
       subscribe: (listener) => {
-        if (disposed) return () => {}
+        if (disposed) return () => { }
         listeners.add(listener)
         return () => {
           listeners.delete(listener)
@@ -323,22 +444,28 @@ export function createMockTypePX(options: MockTypePXOptions = {}): TypePX {
     updateSettings: (patch) => {
       settings = { ...settings, ...patch }
     },
-    getLessons: (): readonly LessonChapter[] => MOCK_CHAPTERS,
-    getKeyboard: (): readonly KeyboardMapping[] => MOCK_KEYBOARD,
+    getLessons: (): readonly LessonChapter[] => chapters,
+    getKeyboard: (): readonly KeyboardMapping[] => keyboard,
     getProgress: (): readonly LessonProgress[] =>
       Array.from(progressMap.values()),
     saveProgress: (result) => {
       if (result.config.mode !== 'study') return
+      if (savedProgressResultIds.has(result.id)) return
+      savedProgressResultIds.add(result.id)
       const prev = progressMap.get(result.config.lessonId)
       const bestAccuracy = Math.max(
         prev?.bestAccuracy ?? 0,
         result.metrics.accuracy,
       )
+      const status =
+        prev?.status === 'completed' || bestAccuracy >= 95
+          ? 'completed'
+          : 'in-progress'
       progressMap.set(result.config.lessonId, {
         lessonId: result.config.lessonId,
         attempts: (prev?.attempts ?? 0) + 1,
         bestAccuracy,
-        status: bestAccuracy >= 95 ? 'completed' : 'in-progress',
+        status,
       })
     },
     getHistory: (language) => historyMap[language],
