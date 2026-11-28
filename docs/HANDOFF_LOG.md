@@ -39,3 +39,7 @@ PO xác nhận đã sửa xong lỗi ViKey. Hai worktree đã có bản sửa 36
 ## I03 · Chương Study chờ PO duyệt
 
 C03 và U03 đã tích hợp trên integration/v1. Lint, typecheck, build, 69 unit/component test và 7 E2E đạt. E2E Study mở bài từ danh mục, kiểm tra phím F và ngón trỏ trái, gõ sai dưới 95%, học lại, hoàn tất cả ba bài và đọc lại tiến độ 3/3 sau reload. E2E ViKey cho “quyển” và “sách” vẫn đạt. Build cảnh báo bundle JS 787,40 kB trước gzip. PO xem /study để duyệt nội dung và trải nghiệm trước khi mở C04/U04.
+
+## I03 · Kiểm tra lại màn luyện Study
+
+Gemini thu gọn màn luyện và thêm hộp hướng dẫn theo bài. Chromium ở 1366×768 hiển thị vùng nhập, bàn phím và hai tay trong cùng một màn hình. Tab và Shift+Tab giữ focus trong hộp. Đóng bằng nút khôi phục caret, đóng bằng Esc khôi phục cả vùng chọn. Lint, typecheck, build, 72 unit/component test và 7 E2E đạt. Bản sửa fb4e9d4 đã tích hợp local. I03 chờ PO duyệt chương mẫu.
