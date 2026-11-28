@@ -17,22 +17,35 @@ export function createTypingMetrics() {
   let entered = 0
   let errors = 0
   let correctedErrors = 0
-  const buckets: Bucket[] = []
+  const buckets = new Map<number, Bucket>()
   const errorsByCharacter: Record<string, number> = Object.create(null)
 
-  function sample(elapsedMs: number): MetricsSample[] {
-    return Array.from(
-      { length: Math.floor(elapsedMs / secondMs) },
-      (_, index) => {
-        const bucket = buckets[index]
-        return {
-          elapsedMs: (index + 1) * secondMs,
-          wpm: (bucket?.correct ?? 0) * sampleWpm,
-          rawWpm: (bucket?.entered ?? 0) * sampleWpm,
-          errors: bucket?.errors ?? 0,
-        }
-      },
-    )
+  function sample(
+    elapsedMs: number,
+    includeEndingWindow = false,
+  ): MetricsSample[] {
+    const seconds = elapsedMs / secondMs
+    const windowCount = includeEndingWindow
+      ? Math.ceil(seconds)
+      : Math.floor(seconds)
+    return Array.from({ length: windowCount }, (_, index) => {
+      const bucket = buckets.get(index)
+      const elapsed = Math.min((index + 1) * secondMs, elapsedMs)
+      const scale = (sampleWpm * secondMs) / (elapsed - index * secondMs)
+      // Study can finish on an inclusive boundary, whereas Test rejects the deadline.
+      const endpoint =
+        includeEndingWindow &&
+        elapsed === elapsedMs &&
+        Number.isInteger(seconds)
+          ? buckets.get(index + 1)
+          : undefined
+      return {
+        elapsedMs: elapsed,
+        wpm: ((bucket?.correct ?? 0) + (endpoint?.correct ?? 0)) * scale,
+        rawWpm: ((bucket?.entered ?? 0) + (endpoint?.entered ?? 0)) * scale,
+        errors: (bucket?.errors ?? 0) + (endpoint?.errors ?? 0),
+      }
+    })
   }
 
   return {
@@ -51,7 +64,8 @@ export function createTypingMetrics() {
         errorsByCharacter[character] = (errorsByCharacter[character] ?? 0) + 1
       }
       const index = Math.floor(elapsedMs / secondMs)
-      const bucket = (buckets[index] ??= { entered: 0, correct: 0, errors: 0 })
+      const bucket = buckets.get(index) ?? { entered: 0, correct: 0, errors: 0 }
+      buckets.set(index, bucket)
       bucket.entered += newEntries
       bucket.correct += correct
       bucket.errors += mistakes.length
@@ -59,8 +73,10 @@ export function createTypingMetrics() {
     summarize(
       elapsedMs: number,
       { correct, incorrect, extra }: Counts,
+      includeEndingWindow = false,
     ): TypingMetrics {
       const minutes = elapsedMs / minuteMs
+      const seconds = elapsedMs / secondMs
       const cpm = minutes > 0 ? correct / minutes : 0
       return {
         correct,
@@ -70,7 +86,11 @@ export function createTypingMetrics() {
         rawWpm: minutes > 0 ? entered / (charactersPerWord * minutes) : 0,
         cpm,
         accuracy: entered > 0 ? (100 * (entered - errors)) / entered : 0,
-        consistency: consistency(buckets, Math.floor(elapsedMs / secondMs)),
+        consistency: consistency(
+          buckets,
+          Math.floor(seconds),
+          includeEndingWindow && Number.isInteger(seconds),
+        ),
         entered,
         skipped: 0,
         correctedErrors,
@@ -81,17 +101,27 @@ export function createTypingMetrics() {
   }
 }
 
-function consistency(buckets: Bucket[], seconds: number): number {
+function consistency(
+  buckets: Map<number, Bucket>,
+  seconds: number,
+  includeEndpoint: boolean,
+): number {
+  if (seconds === 0) return 0
   let total = 0
-  for (let index = 0; index < seconds; index += 1) {
-    total += buckets[index]?.entered ?? 0
+  let squaredTotal = 0
+  for (const [index, { entered }] of buckets) {
+    if (index >= seconds) continue
+    total += entered
+    squaredTotal += entered ** 2
+  }
+  if (includeEndpoint) {
+    const endpoint = buckets.get(seconds)?.entered ?? 0
+    const last = buckets.get(seconds - 1)?.entered ?? 0
+    total += endpoint
+    squaredTotal += (last + endpoint) ** 2 - last ** 2
   }
   if (total === 0) return 0
   const mean = total / seconds
-  let squaredDeviation = 0
-  for (let index = 0; index < seconds; index += 1) {
-    squaredDeviation += ((buckets[index]?.entered ?? 0) - mean) ** 2
-  }
-  const deviation = Math.sqrt(squaredDeviation / seconds)
-  return Math.max(0, 100 * (1 - deviation / mean))
+  const variance = Math.max(0, squaredTotal / seconds - mean ** 2)
+  return Math.max(0, 100 * (1 - Math.sqrt(variance) / mean))
 }

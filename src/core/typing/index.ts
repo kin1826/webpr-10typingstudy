@@ -1,4 +1,6 @@
 import type {
+  Language,
+  Lesson,
   SessionConfig,
   SessionController,
   TypingSession,
@@ -12,6 +14,9 @@ const durationMs = 60_000
 const tickMs = 250
 const bufferWords = 30
 type TestConfig = Extract<SessionConfig, { mode: 'test' }>
+type SessionContent =
+  | { mode: 'test'; bank: WordBank; random: () => number }
+  | { mode: 'study'; target: string }
 
 export interface SessionClock {
   now(): number
@@ -39,14 +44,41 @@ export function createSession(
   options: SessionOptions = {},
 ): SessionController {
   const { language } = config
-  const clock = options.clock ?? browserClock
-  const random = options.random ?? Math.random
   const bank = options.wordBank ?? wordBanks[language]
   if (bank.language !== language)
     throw new Error('Word bank language must match the session')
+  return createController(config, language, options.clock ?? browserClock, {
+    mode: 'test',
+    bank,
+    random: options.random ?? Math.random,
+  })
+}
+
+export function createStudySession(
+  lesson: Lesson,
+  clock: SessionClock = browserClock,
+): SessionController {
+  return createController(
+    { mode: 'study', lessonId: lesson.id },
+    lesson.language,
+    clock,
+    {
+      mode: 'study',
+      target: lesson.stages.join(' '),
+    },
+  )
+}
+
+function createController(
+  config: SessionConfig,
+  language: Language,
+  clock: SessionClock,
+  content: SessionContent,
+): SessionController {
   const sessionConfig = { ...config }
   const listeners = new Set<() => void>()
   let snapshot: TypingSession
+  let startedAt: number | null = null
   let deadline: number | null = null
   let cancelTick: (() => void) | undefined
   let disposed = false
@@ -69,13 +101,17 @@ export function createSession(
   }
 
   function newSnapshot(focused: boolean): TypingSession {
-    nextEntry = createWordStream(bank, random)
-    const first = nextEntry()
-    // A deterministic shuffle can start with the same entry after reset.
-    firstEntry = first === firstEntry ? nextEntry() : first
     words = []
-    append(firstEntry)
-    fillBuffer(bufferWords)
+    if (content.mode === 'test') {
+      nextEntry = createWordStream(content.bank, content.random)
+      const first = nextEntry()
+      // A deterministic shuffle can start with the same entry after reset.
+      firstEntry = first === firstEntry ? nextEntry() : first
+      append(firstEntry)
+      fillBuffer(bufferWords)
+    } else {
+      append(content.target)
+    }
     const target = targetText()
     return {
       id: crypto.randomUUID(),
@@ -86,7 +122,7 @@ export function createSession(
       preview: null,
       caret: 0,
       focused,
-      remainingMs: durationMs,
+      remainingMs: content.mode === 'test' ? durationMs : null,
       metrics: tracker.summarize(0, { correct: 0, incorrect: 0, extra: 0 }),
       marks: Array.from(
         {
@@ -106,31 +142,39 @@ export function createSession(
     }
   }
 
-  function expire(now: number, focused = snapshot.focused): boolean {
-    if (deadline === null || now < deadline) return false
+  function finish(next: TypingSession, elapsedMs: number, endedAt: number) {
     cancelTick?.()
     cancelTick = undefined
-    const endedAt = new Date(clock.wallNow() - (now - deadline)).toISOString()
     deadline = null
-    const metrics = tracker.summarize(durationMs, snapshot.metrics)
     publish({
-      ...snapshot,
+      ...next,
       phase: 'finished',
       preview: null,
-      focused,
-      remainingMs: 0,
-      metrics,
+      remainingMs: content.mode === 'test' ? 0 : null,
       result: {
-        id: snapshot.id,
+        id: next.id,
         config: sessionConfig,
         language,
-        endedAt,
-        elapsedMs: durationMs,
-        metrics,
-        samples: tracker.sample(durationMs),
+        endedAt: new Date(endedAt).toISOString(),
+        elapsedMs,
+        metrics: next.metrics,
+        samples: tracker.sample(elapsedMs, content.mode === 'study'),
         errorsByCharacter: tracker.getErrorsByCharacter(),
       },
     })
+  }
+
+  function expire(now: number, focused = snapshot.focused): boolean {
+    if (deadline === null || now < deadline) return false
+    finish(
+      {
+        ...snapshot,
+        focused,
+        metrics: tracker.summarize(durationMs, snapshot.metrics),
+      },
+      durationMs,
+      clock.wallNow() - (now - deadline),
+    )
     return true
   }
 
@@ -202,7 +246,11 @@ export function createSession(
       }
       const oldWordCount = words.length
       const { accepted, marks, word, position, correct, incorrect, extra } =
-        compareText(input, words, () => append(nextEntry()))
+        compareText(
+          input,
+          words,
+          content.mode === 'test' ? () => append(nextEntry()) : undefined,
+        )
       const caret = accepted.length
       const nextValue = accepted.join('')
       if (nextValue === snapshot.committed) {
@@ -210,7 +258,7 @@ export function createSession(
         return
       }
 
-      fillBuffer(word + bufferWords)
+      if (content.mode === 'test') fillBuffer(word + bufferWords)
       const pending =
         Math.max(0, words[word].length - position) +
         words
@@ -234,15 +282,23 @@ export function createSession(
         else mistakes.push(accepted[index])
       }
       committed = accepted
-      if (deadline === null) {
-        deadline = now + durationMs
-        scheduleTick(snapshot.id, durationMs)
+      if (startedAt === null) {
+        startedAt = now
+        if (content.mode === 'test') {
+          deadline = now + durationMs
+          scheduleTick(snapshot.id, durationMs)
+        }
       }
-      const remainingMs = deadline - now
-      const elapsed = durationMs - remainingMs
+      const remainingMs = deadline === null ? null : deadline - now
+      const elapsed = now - startedAt
       tracker.record(elapsed, addedCorrect, mistakes, corrected)
-      const metrics = tracker.summarize(elapsed, { correct, incorrect, extra })
-      publish({
+      const lessonFinished = content.mode === 'study' && pending === 0
+      const metrics = tracker.summarize(
+        elapsed,
+        { correct, incorrect, extra },
+        lessonFinished,
+      )
+      const next: TypingSession = {
         ...snapshot,
         phase: 'running',
         preview: null,
@@ -252,13 +308,19 @@ export function createSession(
         marks,
         remainingMs,
         metrics,
-      })
+      }
+      if (lessonFinished) {
+        finish(next, elapsed, clock.wallNow())
+      } else {
+        publish(next)
+      }
     },
     reset() {
       if (disposed) return
       cancelTick?.()
       cancelTick = undefined
       deadline = null
+      startedAt = null
       committed = []
       tracker = createTypingMetrics()
       publish(newSnapshot(snapshot.focused))
