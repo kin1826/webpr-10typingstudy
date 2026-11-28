@@ -105,3 +105,38 @@ test('keeps native caret during a Vietnamese delete-and-insert rewrite', async (
   await page.keyboard.insertText('x')
   await expect(input).toHaveValue(prefix + 'thành')
 })
+
+test('replays the ViKey marker and Backspace sequence for quyển and sách', async ({
+  page,
+}) => {
+  await page.goto('/test')
+  const input = page.locator('textarea')
+  const firstWord = await page.locator('.tp-word').first().innerText()
+  const prefix = firstWord + ' '
+  await input.focus()
+
+  async function replaceTail(
+    marker: string,
+    count: number,
+    replacement: string,
+  ) {
+    await page.keyboard.insertText(marker)
+    for (let index = 0; index <= count; index += 1) {
+      await page.keyboard.press('Backspace')
+    }
+    await page.keyboard.insertText(replacement)
+  }
+
+  await page.keyboard.insertText(prefix + 'quye')
+  await replaceTail('\u202f', 1, 'ê')
+  await replaceTail('\u202f', 2, 'yể')
+  await page.keyboard.insertText('n')
+  await expect(input).toHaveValue(prefix + 'quyển')
+
+  for (let index = 0; index < 'quyển'.length; index += 1) {
+    await page.keyboard.press('Backspace')
+  }
+  await page.keyboard.insertText('sach')
+  await replaceTail('\u200c', 3, 'ách')
+  await expect(input).toHaveValue(prefix + 'sách')
+})

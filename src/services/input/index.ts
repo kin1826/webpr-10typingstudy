@@ -2,6 +2,9 @@ import type { BindTypingInput } from '../../contracts'
 
 const blockedInput = /^(insertFrom(?:Paste|Drop)|insert(?:LineBreak|Paragraph))/
 const compositionInput = /Composition/
+// ViKey inserts one of these before its Backspace-and-replace sequence.
+const rewriteMarkers = /[\u200c\u202f]/gu
+const rewriteIdleMs = 80
 
 export const bindTypingInput: BindTypingInput = (element, session) => {
   const { config, id } = session.getSnapshot()
@@ -14,6 +17,17 @@ export const bindTypingInput: BindTypingInput = (element, session) => {
   let discardedComposition = false
   let discardedTail: string | null = null
   let editFromEnd: boolean | undefined
+  let rewriteTimer: ReturnType<typeof setTimeout> | undefined
+
+  function clearRewrite() {
+    if (rewriteTimer !== undefined) clearTimeout(rewriteTimer)
+    rewriteTimer = undefined
+  }
+
+  function waitForReplacement() {
+    clearRewrite()
+    rewriteTimer = setTimeout(commit, rewriteIdleMs)
+  }
 
   function caretAtEnd() {
     const end = element.value.length
@@ -41,13 +55,19 @@ export const bindTypingInput: BindTypingInput = (element, session) => {
       discardedComposition ||= composing
       composing = false
       editFromEnd = undefined
+      clearRewrite()
     }
-    if (!composing && element.value.normalize('NFC') !== snapshot.committed) {
+    if (
+      !composing &&
+      rewriteTimer === undefined &&
+      element.value.normalize('NFC') !== snapshot.committed
+    ) {
       element.value = snapshot.committed
     }
   }
 
   function startComposition() {
+    if (rewriteTimer !== undefined) commit()
     if (session.getSnapshot().phase === 'finished') return
     editFromEnd = undefined
     discardedTail = null
@@ -75,7 +95,11 @@ export const bindTypingInput: BindTypingInput = (element, session) => {
   }
 
   function commit() {
-    session.dispatch({ type: 'commit', value: element.value })
+    clearRewrite()
+    const value = nativeWordEditing
+      ? element.value.replace(rewriteMarkers, '')
+      : element.value
+    session.dispatch({ type: 'commit', value })
     sync()
     if (!nativeWordEditing) moveCaretToEnd()
   }
@@ -112,6 +136,23 @@ export const bindTypingInput: BindTypingInput = (element, session) => {
       composing = true
       updateComposition()
       return
+    }
+    if (nativeWordEditing) {
+      const inserted = input.data ?? element.value.slice(-1)
+      const insertedMarker =
+        input.inputType === 'insertText' &&
+        inserted !== '' &&
+        inserted.replace(rewriteMarkers, '') === ''
+      // Leave the native buffer intact until the replacement arrives. In
+      // particular, ViKey's first Backspace is for the marker itself.
+      if (
+        insertedMarker ||
+        (rewriteTimer !== undefined &&
+          input.inputType === 'deleteContentBackward')
+      ) {
+        waitForReplacement()
+        return
+      }
     }
     commit()
   }
@@ -157,6 +198,7 @@ export const bindTypingInput: BindTypingInput = (element, session) => {
   }
 
   function onBlur() {
+    if (rewriteTimer !== undefined) commit()
     session.dispatch({ type: 'focus', focused: false })
   }
 
@@ -184,6 +226,7 @@ export const bindTypingInput: BindTypingInput = (element, session) => {
   })
 
   return () => {
+    if (rewriteTimer !== undefined) commit()
     unsubscribe()
     element.removeEventListener('compositionstart', startComposition)
     element.removeEventListener('compositionupdate', updateComposition)

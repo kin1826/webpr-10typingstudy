@@ -350,3 +350,21 @@ it('accepts a keyboard replacing selected vowels in the active word', () => {
   compose('compositionend', 'ường')
   expect(session.getSnapshot().committed).toBe('á ba trường')
 })
+
+it('keeps the ViKey marker in the native buffer until the accented replacement arrives', () => {
+  const { session, element, input } = setup()
+  input('á ba quyê')
+  const before = session.getSnapshot()
+  input('á ba quyê\u202f', { data: '\u202f' })
+  expect(element.value).toBe('á ba quyê\u202f')
+  for (const value of ['á ba quyê', 'á ba quy', 'á ba qu']) {
+    input(value, { inputType: 'deleteContentBackward' })
+    expect(session.getSnapshot()).toBe(before)
+    expect(element.value).toBe(value)
+  }
+  input('á ba quyể', { data: 'yể' })
+  expect(session.getSnapshot()).toMatchObject({
+    committed: 'á ba quyể',
+    metrics: { entered: before.metrics.entered + 1 },
+  })
+})

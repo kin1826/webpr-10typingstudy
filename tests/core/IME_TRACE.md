@@ -75,3 +75,15 @@ hiện đoạn grapheme bị thay. Nếu một IME phát từng bước trung gi
 event như vậy có thể là ký tự thật hoặc preview ẩn. Có thể đánh giá phương án
 gom chuỗi xóa/chèn của cùng một thao tác khi trace chứng minh nhận diện được
 chuỗi đó.
+
+## ViKey 1.0.34 trên macOS và Chrome
+
+Khi gõ `quyeern`, ViKey chèn U+202F sau `quye`, gửi hai Backspace rồi
+chèn `ê`. Khi thêm dấu hỏi, nó lại chèn U+202F, gửi ba Backspace rồi chèn
+`yể`. Trước bản sửa, adapter xóa U+202F ngay khi Core bỏ qua ký tự này,
+khiến mỗi lượt Backspace xóa dư một chữ và kết quả thành `yển`.
+
+Adapter giữ nguyên giá trị ô nhập trong chuỗi thay thế, rồi gửi văn bản
+cuối cho Core. E2E phát lại chuỗi này để kiểm tra `quyển` và thử thêm U+200C
+với `sách`. Hai ký tự tạm đều có trong
+[mã nguồn ViKey](https://github.com/tonyminibot/Vikey/blob/main/App/Core/VikeyCore.mm).
