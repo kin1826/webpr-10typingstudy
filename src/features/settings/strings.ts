@@ -5,6 +5,7 @@ export interface UIStrings {
   navTest: string
   navStudy: string
   navGames: string
+  navHistory: string
   langGroupLabel: string
   themeToDark: string
   themeToLight: string
@@ -121,6 +122,33 @@ export interface UIStrings {
   charErrorsHint: string
   charErrorsEmpty: string
   charSpaceLabel: string
+  historyHeading: string
+  historySubtitle: string
+  historyFilterLabel: string
+  historyClearBtn: string
+  historyClearTitle: string
+  historyClearConfirmBodyVi: string
+  historyClearConfirmBodyEn: string
+  historyClearCancel: string
+  historyClearClose: string
+  historyClearConfirm: string
+  historyEmptyTitle: string
+  historyEmptySubtitle: string
+  historyGoTest: string
+  historyPbLabel: string
+  historyTotalRunsLabel: string
+  historyAvgWpmLabel: string
+  historyAvgAccLabel: string
+  historyTrendTitle: string
+  historyTrendNeedMore: string
+  historyRunLabel: string
+  historyErrorsSummaryTitle: string
+  historyErrorsSummaryHint: string
+  historyListTitle: string
+  historyPbTag: string
+  historyViewDetails: string
+  historyHideDetails: string
+  historyStorageWarning: string
 }
 
 const VI_STRINGS: UIStrings = {
@@ -128,6 +156,7 @@ const VI_STRINGS: UIStrings = {
   navTest: 'Test',
   navStudy: 'Study',
   navGames: 'Games',
+  navHistory: 'Lịch sử',
   langGroupLabel: 'Ngôn ngữ luyện gõ và giao diện',
   themeToDark: 'Chuyển sang giao diện tối',
   themeToLight: 'Chuyển sang giao diện sáng',
@@ -258,6 +287,40 @@ const VI_STRINGS: UIStrings = {
     'Tính theo ký tự văn bản sau khi ghép dấu, không suy diễn phím vật lý.',
   charErrorsEmpty: 'Không ghi nhận ký tự sai trong lượt kiểm tra này.',
   charSpaceLabel: 'Space',
+  historyHeading: 'Lịch sử',
+  historySubtitle:
+    'Xem lại các bài Test đã hoàn thành, kỷ lục cá nhân và lỗi ký tự theo từng ngôn ngữ.',
+  historyFilterLabel: 'Lọc lịch sử theo ngôn ngữ',
+  historyClearBtn: 'Xóa lịch sử',
+  historyClearTitle: 'Xác nhận xóa lịch sử',
+  historyClearConfirmBodyVi:
+    'Thao tác này chỉ xóa toàn bộ kết quả Test và kỷ lục cá nhân của Tiếng Việt. Dữ liệu Tiếng Anh và tiến độ Study vẫn được giữ nguyên.',
+  historyClearConfirmBodyEn:
+    'Thao tác này chỉ xóa toàn bộ kết quả Test và kỷ lục cá nhân của Tiếng Anh. Dữ liệu Tiếng Việt và tiến độ Study vẫn được giữ nguyên.',
+  historyClearCancel: 'Hủy',
+  historyClearClose: 'Đóng hộp xác nhận',
+  historyClearConfirm: 'Xác nhận xóa',
+  historyEmptyTitle: 'Chưa có lượt Test nào được lưu',
+  historyEmptySubtitle:
+    'Hoàn thành một bài kiểm tra 60 giây ở ngôn ngữ này để lưu kết quả và theo dõi tiến bộ.',
+  historyGoTest: 'Làm bài Test ngay',
+  historyPbLabel: 'Kỷ lục cá nhân',
+  historyTotalRunsLabel: 'Số lượt đã lưu',
+  historyAvgWpmLabel: 'WPM trung bình',
+  historyAvgAccLabel: 'Chính xác trung bình',
+  historyTrendTitle: 'Xu hướng tiến bộ theo thời gian',
+  historyTrendNeedMore:
+    'Cần ít nhất 2 lượt Test hoàn thành ở ngôn ngữ này để vẽ biểu đồ xu hướng.',
+  historyRunLabel: 'Lượt',
+  historyErrorsSummaryTitle: 'Thống kê lỗi theo ký tự',
+  historyErrorsSummaryHint:
+    'Tổng hợp theo ký tự văn bản đã nhập, không suy diễn phím vật lý khi không có dữ liệu phím cứng.',
+  historyListTitle: 'Các lượt Test đã hoàn thành',
+  historyPbTag: 'Kỷ lục',
+  historyViewDetails: 'Xem chi tiết',
+  historyHideDetails: 'Thu gọn',
+  historyStorageWarning:
+    'Bộ nhớ trình duyệt đang bị giới hạn hoặc gặp lỗi đọc ghi; dữ liệu hiện chỉ giữ tạm trong phiên.',
 }
 
 const EN_STRINGS: UIStrings = {
@@ -265,6 +328,7 @@ const EN_STRINGS: UIStrings = {
   navTest: 'Test',
   navStudy: 'Study',
   navGames: 'Games',
+  navHistory: 'History',
   langGroupLabel: 'Typing and interface language',
   themeToDark: 'Switch to dark theme',
   themeToLight: 'Switch to light theme',
@@ -395,6 +459,40 @@ const EN_STRINGS: UIStrings = {
     'Counted by committed text character, without guessing physical keystrokes.',
   charErrorsEmpty: 'No missed characters recorded during this test.',
   charSpaceLabel: 'Space',
+  historyHeading: 'History',
+  historySubtitle:
+    'Review completed 60-second tests, personal bests, and character mistakes per language.',
+  historyFilterLabel: 'Filter history by language',
+  historyClearBtn: 'Clear history',
+  historyClearTitle: 'Confirm clear history',
+  historyClearConfirmBodyVi:
+    'This only removes saved Test results and personal best for Vietnamese. English history and Study progress are not affected.',
+  historyClearConfirmBodyEn:
+    'This only removes saved Test results and personal best for English. Vietnamese history and Study progress are not affected.',
+  historyClearCancel: 'Cancel',
+  historyClearClose: 'Close dialog',
+  historyClearConfirm: 'Clear history',
+  historyEmptyTitle: 'No saved tests yet',
+  historyEmptySubtitle:
+    'Complete a 60-second test in this language to save your result and track progress.',
+  historyGoTest: 'Start a Test',
+  historyPbLabel: 'Personal best',
+  historyTotalRunsLabel: 'Saved tests',
+  historyAvgWpmLabel: 'Average WPM',
+  historyAvgAccLabel: 'Average accuracy',
+  historyTrendTitle: 'Progress over time',
+  historyTrendNeedMore:
+    'Complete at least 2 tests in this language to view the progress trend chart.',
+  historyRunLabel: 'Run',
+  historyErrorsSummaryTitle: 'Mistakes by character',
+  historyErrorsSummaryHint:
+    'Aggregated by committed text character; physical keys are not inferred without hardware key data.',
+  historyListTitle: 'Completed test runs',
+  historyPbTag: 'PB',
+  historyViewDetails: 'Details',
+  historyHideDetails: 'Hide',
+  historyStorageWarning:
+    'Browser storage is restricted or unavailable; results are temporarily held in memory only.',
 }
 
 export function getUIStrings(language: Language): UIStrings {

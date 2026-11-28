@@ -99,6 +99,9 @@ export function AppShell({ children }: { children?: ReactNode }) {
               <NavLink to="/games" className="tp-nav-link">
                 {strings.navGames}
               </NavLink>
+              <NavLink to="/history" className="tp-nav-link">
+                {strings.navHistory}
+              </NavLink>
             </nav>
 
             <div className="tp-header-controls">
