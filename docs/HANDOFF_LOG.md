@@ -43,3 +43,7 @@ C03 và U03 đã tích hợp trên integration/v1. Lint, typecheck, build, 69 un
 ## I03 · Kiểm tra lại màn luyện Study
 
 Gemini thu gọn màn luyện và thêm hộp hướng dẫn theo bài. Chromium ở 1366×768 hiển thị vùng nhập, bàn phím và hai tay trong cùng một màn hình. Tab và Shift+Tab giữ focus trong hộp. Đóng bằng nút khôi phục caret, đóng bằng Esc khôi phục cả vùng chọn. Lint, typecheck, build, 72 unit/component test và 7 E2E đạt. Bản sửa fb4e9d4 đã tích hợp local. I03 chờ PO duyệt chương mẫu.
+
+## PO duyệt I03, mở C04 và U04
+
+PO duyệt màn luyện Study sau khi kiểm tra bản sửa. I03 DONE. C04 và U04 có thể chạy song song trong hai worktree hiện có. Brief nằm trong docs/prompts/C04_CORE.md và docs/prompts/U04_FRONTEND.md. Leader nghiệm thu Test, Study và History tại I04 sau khi nhận cả hai bàn giao.
