@@ -37,7 +37,7 @@ function typeIntoElement(element: HTMLTextAreaElement, nextValue: string) {
   fireEvent.input(element, { inputType: 'insertText', data: nextValue })
 }
 
-describe('TypePX U03 Study Catalog, Practice, Virtual Keyboard and Hand Guide', () => {
+describe('TypePX U03 Study Catalog, Practice, Guide Modal, Virtual Keyboard and Hand Guide', () => {
   it('renders chapter catalog with lesson status, attempts, best accuracy, and free selection', () => {
     renderStudy(['/study'], {
       progress: [
@@ -74,6 +74,108 @@ describe('TypePX U03 Study Catalog, Practice, Virtual Keyboard and Hand Guide', 
     expect(
       screen.getByRole('heading', { name: 'Phối hợp F, J và Space' }),
     ).toBeTruthy()
+    // Guide modal auto-opens when entering a lesson
+    expect(screen.getByTestId('study-guide-modal')).toBeTruthy()
+  })
+
+  it('auto-opens lesson guide with concrete steps + example, closes with Bắt đầu gõ or Esc, and focuses textarea', () => {
+    renderStudy(['/study/intro-space'])
+
+    const modal = screen.getByTestId('study-guide-modal')
+    expect(modal.textContent).toContain('Đặt tay đúng vị trí')
+    expect(modal.textContent).toContain('Ngón dùng cho từng phím')
+    expect(modal.textContent).toContain('Tay trái — Ngón trỏ')
+    expect(modal.textContent).toContain('Ngón cái')
+    expect(screen.getByTestId('guide-example').textContent).toBe('f j fj jf')
+
+    // Closing with "Bắt đầu gõ" focuses the typing input immediately
+    fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu gõ' }))
+    expect(screen.queryByTestId('study-guide-modal')).toBeNull()
+    const input = screen.getByLabelText(
+      'Vùng nhập bài luyện gõ 10 ngón',
+    ) as HTMLTextAreaElement
+    expect(document.activeElement).toBe(input)
+
+    // Long lesson instruction is kept inside guide modal, not duplicated on practice screen
+    expect(
+      screen.queryByText(
+        'Dùng ngón trỏ gõ F, J và ngón cái gõ phím Space giữa các cụm.',
+      ),
+    ).toBeNull()
+
+    // Type partway, open guide via "Hướng dẫn", close via Escape -> preserves progress & resumes typing
+    typeIntoElement(input, 'f ')
+    expect(screen.getByTestId('study-live-stats').textContent).toContain('10%')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hướng dẫn' }))
+    expect(screen.getByTestId('study-guide-modal')).toBeTruthy()
+
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByTestId('study-guide-modal')).toBeNull()
+    expect(document.activeElement).toBe(input)
+    expect(input.value).toBe('f ')
+    expect(screen.getByTestId('study-live-stats').textContent).toContain('10%')
+
+    // Continue typing seamlessly from exact spot
+    typeIntoElement(input, 'f j')
+    expect(input.value).toBe('f j')
+  })
+
+  it('traps Tab and Shift+Tab inside the guide modal without escaping to background page', () => {
+    renderStudy(['/study/intro-fj'])
+
+    const modal = screen.getByTestId('study-guide-modal')
+    const startBtn = screen.getByRole('button', { name: 'Bắt đầu gõ' })
+    const closeBtn = screen.getByRole('button', { name: 'Đóng hướng dẫn' })
+
+    expect(document.activeElement).toBe(startBtn)
+
+    // Tab from last button wraps inside modal to close button
+    fireEvent.keyDown(startBtn, { key: 'Tab' })
+    expect(document.activeElement).toBe(closeBtn)
+    expect(modal.contains(document.activeElement)).toBe(true)
+
+    // Tab again cycles back to Bắt đầu gõ
+    fireEvent.keyDown(closeBtn, { key: 'Tab' })
+    expect(document.activeElement).toBe(startBtn)
+
+    // Shift+Tab wraps backward to close button
+    fireEvent.keyDown(startBtn, { key: 'Tab', shiftKey: true })
+    expect(document.activeElement).toBe(closeBtn)
+    expect(modal.contains(document.activeElement)).toBe(true)
+  })
+
+  it('restores collapsed caret or selection range after closing guide via button or Escape', () => {
+    renderStudy(['/study/intro-fj'])
+    fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu gõ' }))
+
+    const input = screen.getByLabelText(
+      'Vùng nhập bài luyện gõ 10 ngón',
+    ) as HTMLTextAreaElement
+    typeIntoElement(input, 'fff')
+
+    // Move caret back 1 position (index 2) then open Hướng dẫn and close with Bắt đầu gõ
+    input.setSelectionRange(2, 2)
+    fireEvent.select(input)
+    fireEvent.blur(input)
+    fireEvent.click(screen.getByRole('button', { name: 'Hướng dẫn' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu gõ' }))
+
+    expect(document.activeElement).toBe(input)
+    expect(input.selectionStart).toBe(2)
+    expect(input.selectionEnd).toBe(2)
+
+    // Also preserve a non-empty selection range when closing via Escape
+    input.setSelectionRange(1, 3, 'backward')
+    fireEvent.select(input)
+    fireEvent.blur(input)
+    fireEvent.click(screen.getByRole('button', { name: 'Hướng dẫn' }))
+    fireEvent.keyDown(window, { key: 'Escape' })
+
+    expect(document.activeElement).toBe(input)
+    expect(input.selectionStart).toBe(1)
+    expect(input.selectionEnd).toBe(3)
+    expect(input.selectionDirection).toBe('backward')
   })
 
   it('redirects unknown lessonId back to catalog with clear notice', () => {
@@ -86,6 +188,7 @@ describe('TypePX U03 Study Catalog, Practice, Virtual Keyboard and Hand Guide', 
 
   it('highlights F/J tactile bumps, expected key, recommended finger SVG, physical press, and wrong key', () => {
     const { container } = renderStudy(['/study/intro-space'])
+    fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu gõ' }))
 
     const kbd = screen.getByTestId('virtual-keyboard')
     const keyF = kbd.querySelector('[data-key-code="KeyF"]')!
@@ -97,7 +200,6 @@ describe('TypePX U03 Study Catalog, Practice, Virtual Keyboard and Hand Guide', 
     expect(keyF.getAttribute('data-in-lesson')).toBe('true')
     expect(keySpace.getAttribute('data-in-lesson')).toBe('true')
 
-    // First expected character in intro-space ("f j fj jf...") is 'f' -> KeyF + left-index finger
     expect(keyF.getAttribute('data-key-state')).toBe('target')
     const hands = screen.getByTestId('hand-guide')
     expect(
@@ -112,9 +214,7 @@ describe('TypePX U03 Study Catalog, Practice, Virtual Keyboard and Hand Guide', 
     const input = screen.getByLabelText(
       'Vùng nhập bài luyện gõ 10 ngón',
     ) as HTMLTextAreaElement
-    fireEvent.focus(input)
 
-    // Physical key press on wrong key 'KeyD' marks KeyD wrong and pressed
     fireEvent.keyDown(input, { code: 'KeyD', key: 'd' })
     expect(
       kbd
@@ -126,7 +226,6 @@ describe('TypePX U03 Study Catalog, Practice, Virtual Keyboard and Hand Guide', 
     ).toBe('true')
     fireEvent.keyUp(input, { code: 'KeyD', key: 'd' })
 
-    // Type 'f', next expected key becomes ' ' -> Space + thumb
     fireEvent.keyDown(input, { code: 'KeyF', key: 'f' })
     typeIntoElement(input, 'f')
     fireEvent.keyUp(input, { code: 'KeyF', key: 'f' })
@@ -163,6 +262,8 @@ describe('TypePX U03 Study Catalog, Practice, Virtual Keyboard and Hand Guide', 
       ],
     })
 
+    fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu gõ' }))
+
     const kbd = screen.getByTestId('virtual-keyboard')
     const hands = screen.getByTestId('hand-guide')
     expect(
@@ -189,12 +290,12 @@ describe('TypePX U03 Study Catalog, Practice, Virtual Keyboard and Hand Guide', 
 
   it('completes lesson, saves progress idempotently, supports retry and navigation between lessons', () => {
     const { mock } = renderStudy(['/study/intro-fj'])
-    const saveSpy = vi.spyOn(mock, 'saveProgress')
+    fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu gõ' }))
 
+    const saveSpy = vi.spyOn(mock, 'saveProgress')
     const input = screen.getByLabelText(
       'Vùng nhập bài luyện gõ 10 ngón',
     ) as HTMLTextAreaElement
-    fireEvent.focus(input)
     typeIntoElement(input, 'ff jj ff jj ff jj')
 
     expect(screen.getByTestId('study-result-view')).toBeTruthy()
@@ -206,17 +307,18 @@ describe('TypePX U03 Study Catalog, Practice, Virtual Keyboard and Hand Guide', 
     expect(progress?.attempts).toBe(1)
     expect(progress?.bestAccuracy).toBe(100)
 
-    // Retry lesson returns directly to practice and keeps focus
     fireEvent.click(screen.getByRole('button', { name: 'Học lại' }))
     expect(screen.getByLabelText('Vùng nhập bài luyện gõ 10 ngón')).toBe(
       document.activeElement,
     )
 
-    // Navigate to next lesson and back to catalog
+    // Navigating to next lesson opens that lesson's guide automatically
     fireEvent.click(screen.getByRole('button', { name: 'Bài tiếp theo' }))
     expect(
       screen.getByRole('heading', { name: 'Luân phiên hai ngón trỏ' }),
     ).toBeTruthy()
+    expect(screen.getByTestId('study-guide-modal')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu gõ' }))
 
     fireEvent.click(screen.getByRole('button', { name: 'Danh mục' }))
     expect(screen.getByTestId('study-catalog')).toBeTruthy()

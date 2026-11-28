@@ -11,6 +11,7 @@ import {
 import {
   ArrowLeft,
   ArrowRight,
+  BookOpen,
   CheckCircle2,
   Keyboard,
   RotateCcw,
@@ -28,9 +29,11 @@ import type {
   LessonProgress,
   SessionController,
   TypingSession,
+  UserSettings,
 } from '../../contracts'
 import { getUIStrings, useAppSettings } from '../settings'
 import { TypingPrompt, playKeystrokeSound } from '../test'
+import { StudyGuideModal } from './StudyGuideModal'
 
 const FALLBACK_STUDY_SESSION: TypingSession = {
   id: 'study-init',
@@ -114,10 +117,22 @@ export function StudyPracticeView({
   )
   const [wrongCode, setWrongCode] = useState<string | null>(null)
   const [keyboardFocused, setKeyboardFocused] = useState(false)
+  const [guideOpen, setGuideOpen] = useState(true)
 
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const keyboardIntentRef = useRef(false)
   const focusPendingRef = useRef(false)
+  const restoreGuideFocusRef = useRef(false)
+  const lastSelectionRef = useRef<{
+    start: number
+    end: number
+    direction: 'forward' | 'backward' | 'none'
+  } | null>(null)
+  const guideReturnSelectionRef = useRef<{
+    start: number
+    end: number
+    direction: 'forward' | 'backward' | 'none'
+  } | null>(null)
   const wrongTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const savedResultIdsRef = useRef(new Set<string>())
   const lastFeedbackRef = useRef<{
@@ -142,6 +157,10 @@ export function StudyPracticeView({
     setController(created)
     setPressedCodes(new Set())
     setWrongCode(null)
+    lastSelectionRef.current = null
+    guideReturnSelectionRef.current = null
+    restoreGuideFocusRef.current = false
+    setGuideOpen(true)
     onProgressUpdated()
     return () => {
       created.dispose()
@@ -267,6 +286,7 @@ export function StudyPracticeView({
     ? 100
     : Math.min(100, Math.round((completedCount / totalChars) * 100))
   const errorTotal = session.metrics.incorrect + session.metrics.extra
+  const studyLines = Math.min(settings.lines, 2) as UserSettings['lines']
 
   const clearWrongSoon = () => {
     if (wrongTimerRef.current !== null) {
@@ -321,21 +341,63 @@ export function StudyPracticeView({
     })
   }
 
-  const focusInput = () => {
+  const captureSelection = useCallback((el: HTMLTextAreaElement | null) => {
+    if (!el) return
+    const start = el.selectionStart ?? el.value.length
+    const end = el.selectionEnd ?? el.value.length
+    const direction = el.selectionDirection ?? 'none'
+    lastSelectionRef.current = { start, end, direction }
+  }, [])
+
+  const focusInput = useCallback(() => {
     textareaRef.current?.focus()
-  }
+  }, [])
+
+  const handleOpenGuide = useCallback(() => {
+    const el = textareaRef.current
+    if (el && document.activeElement === el) {
+      captureSelection(el)
+    }
+    guideReturnSelectionRef.current = lastSelectionRef.current
+    setGuideOpen(true)
+  }, [captureSelection])
+
+  const handleCloseGuide = useCallback(() => {
+    restoreGuideFocusRef.current = true
+    keyboardIntentRef.current = false
+    setGuideOpen(false)
+  }, [])
+
+  useEffect(() => {
+    if (guideOpen || isFinished || !restoreGuideFocusRef.current) return
+    restoreGuideFocusRef.current = false
+    const el = textareaRef.current
+    if (!el) return
+    const saved = guideReturnSelectionRef.current
+    guideReturnSelectionRef.current = null
+    el.focus()
+    if (saved) {
+      const len = el.value.length
+      const start = Math.max(0, Math.min(saved.start, len))
+      const end = Math.max(0, Math.min(saved.end, len))
+      el.setSelectionRange(start, end, saved.direction)
+      lastSelectionRef.current = { start, end, direction: saved.direction }
+    }
+  }, [guideOpen, isFinished])
 
   const handleRestart = () => {
     if (!controller) return
     setKeyboardFocused(false)
     setPressedCodes(new Set())
     setWrongCode(null)
+    lastSelectionRef.current = null
+    guideReturnSelectionRef.current = null
     if (isFinished) {
       focusPendingRef.current = true
       controller.reset()
     } else {
       controller.reset()
-      textareaRef.current?.focus()
+      focusInput()
     }
   }
 
@@ -350,13 +412,18 @@ export function StudyPracticeView({
       autoCorrect="off"
       autoCapitalize="off"
       spellCheck={false}
-      rows={settings.showInput ? 1 : 3}
+      rows={settings.showInput ? 1 : 2}
       disabled={!controller || isFinished}
       className={settings.showInput ? 'tp-visible-input' : 'tp-hidden-input'}
       onKeyDown={handleKeyDown}
-      onKeyUp={handleKeyUp}
+      onKeyUp={(event) => {
+        captureSelection(event.currentTarget)
+        handleKeyUp(event)
+      }}
+      onSelect={(event) => captureSelection(event.currentTarget)}
       onFocus={() => setKeyboardFocused(keyboardIntentRef.current)}
-      onBlur={() => {
+      onBlur={(event) => {
+        captureSelection(event.currentTarget)
         setKeyboardFocused(false)
         setPressedCodes(new Set())
         setWrongCode(null)
@@ -372,47 +439,150 @@ export function StudyPracticeView({
       aria-labelledby="tp-study-lesson-heading"
       data-testid="study-practice-view"
     >
-      <div className="tp-study-topbar">
-        <button
-          type="button"
-          className="tp-study-nav-btn"
-          onClick={onBackToCatalog}
-        >
-          <ArrowLeft size={16} aria-hidden="true" />
-          <span>{strings.studyBackToCatalog}</span>
-        </button>
-
-        <div className="tp-study-topbar-actions">
+      <header className="tp-study-compact-bar">
+        <div className="tp-study-compact-left">
           <button
             type="button"
             className="tp-study-nav-btn"
-            disabled={!previousLesson}
-            onClick={() =>
-              previousLesson && onNavigateLesson(previousLesson.id)
-            }
+            onClick={onBackToCatalog}
           >
             <ArrowLeft size={15} aria-hidden="true" />
-            <span>{strings.studyPrevLesson}</span>
+            <span>{strings.studyBackToCatalog}</span>
           </button>
-          <button
-            type="button"
-            className="tp-study-nav-btn"
-            disabled={!nextLesson}
-            onClick={() => nextLesson && onNavigateLesson(nextLesson.id)}
+
+          <div className="tp-study-title-cluster">
+            <span className="tp-study-chapter-tag">{chapterTitle}</span>
+            <h1 id="tp-study-lesson-heading" className="tp-study-compact-title">
+              {lesson.title}
+            </h1>
+          </div>
+
+          <div
+            className="tp-study-key-chips"
+            aria-label={strings.studyKeysLabel}
           >
-            <span>{strings.studyNextLesson}</span>
-            <ArrowRight size={15} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className="tp-restart-btn"
-            onClick={handleRestart}
-          >
-            <RotateCcw size={15} aria-hidden="true" />
-            <span>{strings.restart}</span>
-          </button>
+            {lesson.keys.map((code) => (
+              <span
+                key={code}
+                className="tp-study-key-chip"
+                data-bump={
+                  code === 'KeyF' || code === 'KeyJ' ? 'true' : 'false'
+                }
+              >
+                {keyLabelByCode.get(code) ?? code}
+              </span>
+            ))}
+          </div>
         </div>
-      </div>
+
+        <div className="tp-study-compact-right">
+          <div className="tp-study-inline-stats" data-testid="study-live-stats">
+            <div className="tp-study-inline-progress">
+              <span className="tp-study-inline-label">
+                {strings.studyProgressLabel}
+              </span>
+              <strong className="tp-mono-num text-xs">
+                {progressPercent}%
+              </strong>
+              <div
+                className="tp-progress-track tp-progress-track-compact"
+                role="progressbar"
+                aria-valuenow={progressPercent}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label={strings.studyProgressLabel}
+              >
+                <div
+                  className="tp-progress-fill"
+                  style={{ width: `${progressPercent}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="tp-study-inline-stat">
+              <span className="tp-study-inline-label">WPM</span>
+              <strong className="tp-study-inline-val">
+                {Math.round(session.metrics.wpm)}
+              </strong>
+            </div>
+
+            <div className="tp-study-inline-stat">
+              <span className="tp-study-inline-label">
+                {strings.resultAccuracyLabel}
+              </span>
+              <strong className="tp-study-inline-val">
+                {session.metrics.entered === 0
+                  ? '100%'
+                  : `${session.metrics.accuracy.toFixed(1)}%`}
+              </strong>
+            </div>
+
+            <div className="tp-study-inline-stat">
+              <span className="tp-study-inline-label">
+                {strings.studyErrorsLabel}
+              </span>
+              <strong
+                className="tp-study-inline-val"
+                style={{
+                  color:
+                    errorTotal > 0 ? 'var(--error)' : 'var(--text-primary)',
+                }}
+              >
+                {errorTotal}
+              </strong>
+            </div>
+          </div>
+
+          <div className="tp-study-compact-actions">
+            {!isFinished ? (
+              <button
+                type="button"
+                className="tp-study-nav-btn"
+                onClick={handleOpenGuide}
+              >
+                <BookOpen size={15} aria-hidden="true" />
+                <span>{strings.studyGuideButton}</span>
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="tp-study-nav-btn"
+              disabled={!previousLesson}
+              aria-label={strings.studyPrevLesson}
+              title={strings.studyPrevLesson}
+              onClick={() =>
+                previousLesson && onNavigateLesson(previousLesson.id)
+              }
+            >
+              <ArrowLeft size={15} aria-hidden="true" />
+              <span className="tp-study-btn-label">
+                {strings.studyPrevLesson}
+              </span>
+            </button>
+            <button
+              type="button"
+              className="tp-study-nav-btn"
+              disabled={!nextLesson}
+              aria-label={strings.studyNextLesson}
+              title={strings.studyNextLesson}
+              onClick={() => nextLesson && onNavigateLesson(nextLesson.id)}
+            >
+              <span className="tp-study-btn-label">
+                {strings.studyNextLesson}
+              </span>
+              <ArrowRight size={15} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="tp-study-nav-btn"
+              onClick={handleRestart}
+            >
+              <RotateCcw size={15} aria-hidden="true" />
+              <span>{strings.restart}</span>
+            </button>
+          </div>
+        </div>
+      </header>
 
       <div
         className="tp-study-mobile-notice"
@@ -421,81 +591,6 @@ export function StudyPracticeView({
       >
         <Keyboard size={16} aria-hidden="true" className="shrink-0" />
         <span>{strings.studyMobileNotice}</span>
-      </div>
-
-      <header className="tp-study-lesson-header">
-        <div className="tp-study-lesson-heading-group">
-          <span className="tp-study-chapter-tag">{chapterTitle}</span>
-          <h1 id="tp-study-lesson-heading" className="tp-study-title">
-            {lesson.title}
-          </h1>
-          <p className="tp-study-subtitle">{lesson.instruction}</p>
-        </div>
-        <div className="tp-study-key-chips" aria-label={strings.studyKeysLabel}>
-          {lesson.keys.map((code) => (
-            <span
-              key={code}
-              className="tp-study-key-chip"
-              data-bump={code === 'KeyF' || code === 'KeyJ' ? 'true' : 'false'}
-            >
-              {keyLabelByCode.get(code) ?? code}
-            </span>
-          ))}
-        </div>
-      </header>
-
-      <div className="tp-study-telemetry" data-testid="study-live-stats">
-        <div className="tp-study-progress-block">
-          <div className="tp-study-progress-row">
-            <span>{strings.studyProgressLabel}</span>
-            <strong className="tp-mono-num">{progressPercent}%</strong>
-          </div>
-          <div
-            className="tp-progress-track"
-            role="progressbar"
-            aria-valuenow={progressPercent}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label={strings.studyProgressLabel}
-          >
-            <div
-              className="tp-progress-fill"
-              style={{ width: `${progressPercent}%` }}
-            />
-          </div>
-        </div>
-
-        <div className="tp-study-metric-pills">
-          <div className="tp-study-stat-item">
-            <span className="tp-study-stat-label">WPM</span>
-            <strong className="tp-study-stat-value">
-              {Math.round(session.metrics.wpm)}
-            </strong>
-          </div>
-          <div className="tp-study-stat-item">
-            <span className="tp-study-stat-label">
-              {strings.resultAccuracyLabel}
-            </span>
-            <strong className="tp-study-stat-value">
-              {session.metrics.entered === 0
-                ? '100%'
-                : `${session.metrics.accuracy.toFixed(1)}%`}
-            </strong>
-          </div>
-          <div className="tp-study-stat-item">
-            <span className="tp-study-stat-label">
-              {strings.studyErrorsLabel}
-            </span>
-            <strong
-              className="tp-study-stat-value"
-              style={{
-                color: errorTotal > 0 ? 'var(--error)' : 'var(--text-primary)',
-              }}
-            >
-              {errorTotal}
-            </strong>
-          </div>
-        </div>
       </div>
 
       {isFinished && finishedResult ? (
@@ -612,36 +707,40 @@ export function StudyPracticeView({
         </section>
       ) : (
         <>
-          <div
-            className="tp-typing-region"
-            data-focused={session.focused ? 'true' : 'false'}
-            data-keyboard-focus={keyboardFocused ? 'true' : 'false'}
-            onClick={focusInput}
-          >
-            <TypingPrompt
-              session={session}
-              language={lesson.language}
-              fontSize={settings.fontSize}
-              lines={settings.lines}
-            />
-            {!settings.showInput ? inputElement : null}
-          </div>
+          <div className="tp-study-prompt-block">
+            <div
+              className="tp-typing-region"
+              data-focused={session.focused ? 'true' : 'false'}
+              data-keyboard-focus={keyboardFocused ? 'true' : 'false'}
+              onClick={focusInput}
+            >
+              <TypingPrompt
+                session={session}
+                language={lesson.language}
+                fontSize={settings.fontSize}
+                lines={studyLines}
+              />
+              {!settings.showInput ? inputElement : null}
+            </div>
 
-          {settings.showInput ? (
-            <div className="tp-visible-input-wrap">{inputElement}</div>
-          ) : null}
-
-          <div className="tp-focus-slot">
-            {!session.focused ? (
-              <button
-                type="button"
-                tabIndex={-1}
-                className="tp-focus-hint"
-                onClick={focusInput}
-              >
-                {strings.blurHint}
-              </button>
+            {settings.showInput ? (
+              <div className="tp-visible-input-wrap tp-study-visible-input-wrap">
+                {inputElement}
+              </div>
             ) : null}
+
+            <div className="tp-focus-slot tp-study-focus-slot">
+              {!session.focused && !guideOpen ? (
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  className="tp-focus-hint"
+                  onClick={focusInput}
+                >
+                  {strings.blurHint}
+                </button>
+              ) : null}
+            </div>
           </div>
 
           <VirtualKeyboard
@@ -654,6 +753,14 @@ export function StudyPracticeView({
           />
 
           <HandGuideSvg expected={expectedKey} language={settings.language} />
+
+          <StudyGuideModal
+            open={guideOpen}
+            lesson={lesson}
+            keyboard={keyboard}
+            language={settings.language}
+            onClose={handleCloseGuide}
+          />
         </>
       )}
     </section>

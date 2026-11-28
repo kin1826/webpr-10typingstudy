@@ -54,6 +54,17 @@ export interface UIStrings {
   studyRetryTitle: string
   studyRetrySubtitle: string
   studyMobileNotice: string
+  studyGuideButton: string
+  studyGuideTitlePrefix: string
+  studyGuideClose: string
+  studyGuideStart: string
+  studyGuideStep1Title: string
+  studyGuideStep1BodyFj: string
+  studyGuideStep1BodyGeneral: string
+  studyGuideStep2Title: string
+  studyGuideStep3Title: string
+  studyGuideStep3Prefix: string
+  studyGuideEscHint: string
   studyInputAreaLabel: string
   studyKeyboardLabel: string
   studyHandsLabel: string
@@ -170,6 +181,19 @@ const VI_STRINGS: UIStrings = {
     'Hãy ưu tiên gõ chậm, đúng ngón tay ở các phím có gờ và thử lại.',
   studyMobileNotice:
     'Chế độ Study thiết kế cho bàn phím vật lý để luyện đủ 10 ngón. Trên điện thoại hoặc màn cảm ứng, bạn vẫn có thể xem hướng dẫn phím, ngón tay và thử bài học.',
+  studyGuideButton: 'Hướng dẫn',
+  studyGuideTitlePrefix: 'Hướng dẫn bài học',
+  studyGuideClose: 'Đóng hướng dẫn',
+  studyGuideStart: 'Bắt đầu gõ',
+  studyGuideStep1Title: 'Đặt tay đúng vị trí',
+  studyGuideStep1BodyFj:
+    'Đặt hai ngón trỏ lên gờ nổi phím F và J, các ngón còn lại thả lỏng trên A S D và K L ;, hai ngón cái chạm nhẹ phím Space.',
+  studyGuideStep1BodyGeneral:
+    'Đặt hai bàn tay lên hàng cơ sở (A S D F và J K L ;), cảm nhận gờ nổi ở F và J trước khi gõ.',
+  studyGuideStep2Title: 'Ngón dùng cho từng phím',
+  studyGuideStep3Title: 'Ví dụ trong bài',
+  studyGuideStep3Prefix: 'Gõ thử chuỗi mở đầu của bài:',
+  studyGuideEscHint: 'Nhấn Esc để đóng và gõ tiếp',
   studyInputAreaLabel: 'Vùng nhập bài luyện gõ 10 ngón',
   studyKeyboardLabel: 'Bàn phím ảo QWERTY và hướng dẫn vị trí phím',
   studyHandsLabel: 'Minh họa hai bàn tay và ngón gõ khuyến nghị',
@@ -294,6 +318,19 @@ const EN_STRINGS: UIStrings = {
     'Focus on steady accuracy and recommended finger placement, then try again.',
   studyMobileNotice:
     'Study lessons are built for a physical keyboard and ten-finger placement. On touch devices you can still preview finger guides and practice.',
+  studyGuideButton: 'Guide',
+  studyGuideTitlePrefix: 'Lesson guide',
+  studyGuideClose: 'Close guide',
+  studyGuideStart: 'Start typing',
+  studyGuideStep1Title: 'Place your hands',
+  studyGuideStep1BodyFj:
+    'Rest both index fingers on the tactile bumps on F and J, relax the other fingers on A S D and K L ;, and keep your thumbs over Space.',
+  studyGuideStep1BodyGeneral:
+    'Rest both hands on the home row (A S D F and J K L ;) and locate the tactile bumps on F and J before typing.',
+  studyGuideStep2Title: 'Finger for each key',
+  studyGuideStep3Title: 'Lesson example',
+  studyGuideStep3Prefix: 'Sample sequence from this lesson:',
+  studyGuideEscHint: 'Press Esc to close and resume typing',
   studyInputAreaLabel: 'Ten-finger typing lesson input area',
   studyKeyboardLabel: 'Virtual QWERTY keyboard and finger guide',
   studyHandsLabel: 'Two-hand SVG diagram showing recommended finger',
