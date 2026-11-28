@@ -1,6 +1,14 @@
 import type { TypePX } from '../contracts'
-import { createSession, type SessionClock } from '../core/typing'
+import { indexLessons } from '../core/lessons'
+import {
+  createSession,
+  createStudySession,
+  type SessionClock,
+} from '../core/typing'
+import { keyboard } from '../data/keyboard'
+import { chapters } from '../data/lessons'
 import { createHistory } from './history'
+import { createProgress } from './progress'
 import { createSettings } from './settings'
 import type { BrowserStorage } from './storage'
 
@@ -9,6 +17,8 @@ interface TypePXOptions {
   clock?: SessionClock
   random?: () => number
 }
+
+const lessons = indexLessons(chapters, keyboard)
 
 export function createTypePX(options: TypePXOptions = {}): TypePX {
   const getStorage = () => {
@@ -19,10 +29,16 @@ export function createTypePX(options: TypePXOptions = {}): TypePX {
   }
   const settings = createSettings(getStorage)
   const history = createHistory(getStorage)
+  const progress = createProgress(getStorage, lessons)
   return {
     createSession(config) {
-      if (config.mode === 'study')
-        throw new Error(`Unknown lesson: ${config.lessonId}`)
+      if (config.mode === 'study') {
+        const lesson = lessons.get(config.lessonId)
+        if (!lesson) throw new Error(`Unknown lesson: ${config.lessonId}`)
+        const session = createStudySession(lesson, options.clock)
+        progress.openLesson(lesson.id)
+        return session
+      }
       return createSession(config, {
         clock: options.clock,
         random: options.random,
@@ -34,10 +50,11 @@ export function createTypePX(options: TypePXOptions = {}): TypePX {
     saveResult: history.saveResult,
     getPersonalBest: history.getPersonalBest,
     clearHistory: history.clearHistory,
-    getStorageIssue: () => history.getIssue() ?? settings.getIssue(),
-    getLessons: () => [],
-    getKeyboard: () => [],
-    getProgress: () => [],
-    saveProgress() {},
+    getStorageIssue: () =>
+      history.getIssue() ?? settings.getIssue() ?? progress.getIssue(),
+    getLessons: () => structuredClone(chapters),
+    getKeyboard: () => structuredClone(keyboard),
+    getProgress: progress.getProgress,
+    saveProgress: progress.saveProgress,
   }
 }

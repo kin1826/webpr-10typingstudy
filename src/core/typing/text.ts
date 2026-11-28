@@ -9,7 +9,7 @@ export function graphemes(value: string): string[] {
 export function compareText(
   input: string[],
   target: string[][],
-  appendWord: () => void,
+  appendWord?: () => void,
 ) {
   const accepted: string[] = []
   const marks: TypingSession['marks'] = []
@@ -21,9 +21,16 @@ export function compareText(
 
   for (const character of input) {
     const expected = target[word]
+    // A finite lesson stops as soon as the last target glyph is attempted.
+    if (
+      !appendWord &&
+      word + 1 === target.length &&
+      position >= expected.length
+    )
+      break
     if (character === ' ') {
       if (position < expected.length) continue
-      if (word + 1 === target.length) appendWord()
+      if (word + 1 === target.length) appendWord?.()
       word += 1
       position = 0
       correct += 1
