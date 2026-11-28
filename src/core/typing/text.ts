@@ -70,3 +70,8 @@ export function changedRange(before: string[], after: string[]) {
   }
   return { start, beforeEnd, afterEnd }
 }
+
+// A committed space seals the preceding text, including its mistakes.
+export function preservesLockedWords(committed: string, next: string) {
+  return next.startsWith(committed.slice(0, committed.lastIndexOf(' ') + 1))
+}

@@ -189,6 +189,7 @@
 }
 
 .tp-test-stage {
+  margin-block: auto;
   width: 100%;
   max-width: 760px;
   display: flex;
@@ -373,7 +374,7 @@
   min-height: 28px;
   display: flex;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: center;
 }
 
 .tp-focus-hint {
@@ -515,5 +516,37 @@
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+
+  ::view-transition-new(root) {
+    mix-blend-mode: normal;
+    animation: tp-theme-reveal 540ms cubic-bezier(0.22, 0.68, 0.22, 1) both;
+  }
+
+  :root:active-view-transition * {
+    transition-duration: 0s;
+  }
+
+  @keyframes tp-theme-reveal {
+    from {
+      clip-path: inset(
+        var(--theme-top) var(--theme-right) var(--theme-bottom)
+          var(--theme-left) round 6px
+      );
+    }
+    to {
+      clip-path: inset(
+        calc(var(--theme-top) - 100vmax) calc(var(--theme-right) - 100vmax)
+          calc(var(--theme-bottom) - 100vmax) calc(var(--theme-left) - 100vmax)
+          round 6px
+      );
+    }
   }
 }

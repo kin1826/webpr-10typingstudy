@@ -1,11 +1,10 @@
+import { bindTypingInput } from '../../services/input'
 import {
   useEffect,
   useMemo,
   useRef,
   useState,
   useSyncExternalStore,
-  type ClipboardEvent,
-  type DragEvent,
 } from 'react'
 import { RotateCcw } from 'lucide-react'
 import { useServices } from '../../app/services'
@@ -35,15 +34,11 @@ export function TestView() {
 
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const keyboardIntentRef = useRef(false)
-  const composingRef = useRef(false)
   const [keyboardFocused, setKeyboardFocused] = useState(false)
-  const [draftValue, setDraftValue] = useState(session.committed)
-
   useEffect(() => {
-    if (!composingRef.current) {
-      setDraftValue(session.committed)
-    }
-  }, [session.committed, session.id])
+    const element = textareaRef.current
+    if (element) return bindTypingInput(element, controller)
+  }, [controller, settings.showInput])
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -71,23 +66,14 @@ export function TestView() {
     textareaRef.current?.focus()
   }
 
-  const handlePasteOrDrop = (
-    event: ClipboardEvent<HTMLTextAreaElement> | DragEvent<HTMLTextAreaElement>,
-  ) => {
-    event.preventDefault()
-  }
-
   const handleRestart = () => {
-    composingRef.current = false
     controller.reset()
-    setDraftValue('')
     textareaRef.current?.focus()
   }
 
   const inputElement = (
     <textarea
       ref={textareaRef}
-      value={draftValue}
       aria-label={strings.typingAreaLabel}
       placeholder={
         settings.showInput ? strings.typingInputPlaceholder : undefined
@@ -99,44 +85,8 @@ export function TestView() {
       rows={settings.showInput ? 1 : 3}
       disabled={session.phase === 'finished'}
       className={settings.showInput ? 'tp-visible-input' : 'tp-hidden-input'}
-      onPaste={handlePasteOrDrop}
-      onDrop={handlePasteOrDrop}
-      onFocus={() => {
-        setKeyboardFocused(keyboardIntentRef.current)
-        controller.dispatch({ type: 'focus', focused: true })
-      }}
-      onBlur={() => {
-        setKeyboardFocused(false)
-        controller.dispatch({ type: 'focus', focused: false })
-      }}
-      onCompositionStart={(event) => {
-        composingRef.current = true
-        controller.dispatch({
-          type: 'composition',
-          value: event.currentTarget.value,
-        })
-      }}
-      onCompositionUpdate={(event) => {
-        controller.dispatch({
-          type: 'composition',
-          value: event.currentTarget.value,
-        })
-      }}
-      onCompositionEnd={(event) => {
-        composingRef.current = false
-        const val = event.currentTarget.value
-        setDraftValue(val)
-        controller.dispatch({ type: 'commit', value: val })
-      }}
-      onChange={(event) => {
-        const val = event.currentTarget.value
-        setDraftValue(val)
-        if (composingRef.current) {
-          controller.dispatch({ type: 'composition', value: val })
-        } else {
-          controller.dispatch({ type: 'commit', value: val })
-        }
-      }}
+      onFocus={() => setKeyboardFocused(keyboardIntentRef.current)}
+      onBlur={() => setKeyboardFocused(false)}
     />
   )
 

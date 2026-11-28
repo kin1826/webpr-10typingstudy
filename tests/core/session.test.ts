@@ -150,16 +150,20 @@ describe('C01 session', () => {
       'correct',
       'pending',
     ])
+    const locked = session.getSnapshot()
     commit('á ba')
+    expect(session.getSnapshot()).toBe(locked)
+    commit('ax ')
+    commit('ax')
+    expect(session.getSnapshot().committed).toBe('ax ')
+    session.dispatch({ type: 'composition', value: 'á ' })
+    expect(session.getSnapshot().preview).toBeNull()
+    commit('ax b')
     expect(session.getSnapshot().metrics).toMatchObject({
-      correct: 4,
-      incorrect: 0,
-      extra: 0,
-      entered: 6,
-      correctedErrors: 2,
+      incorrect: 1,
+      extra: 1,
+      correctedErrors: 0,
     })
-    commit('á b')
-    expect(session.getSnapshot().metrics.entered).toBe(6)
   })
 
   it('appends a stable target even when a commit crosses the old end', () => {

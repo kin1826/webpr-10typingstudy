@@ -6,7 +6,12 @@ import type {
   WordBank,
 } from '../../contracts'
 import { createWordStream, wordBanks } from '../../data/wordbanks'
-import { changedRange, compareText, graphemes } from './text'
+import {
+  changedRange,
+  compareText,
+  graphemes,
+  preservesLockedWords,
+} from './text'
 
 const durationMs = 60_000
 const tickMs = 250
@@ -208,6 +213,10 @@ export function createSession(
       if (snapshot.phase === 'finished') return
 
       const value = action.value.normalize('NFC')
+      if (!preservesLockedWords(snapshot.committed, value)) {
+        if (snapshot.preview !== null) publish({ ...snapshot, preview: null })
+        return
+      }
       if (action.type === 'composition') {
         if (snapshot.preview !== value) publish({ ...snapshot, preview: value })
         return

@@ -1,3 +1,4 @@
+import { preservesLockedWords } from '../../src/core/typing/text'
 import type {
   InputAction,
   KeyboardMapping,
@@ -99,6 +100,16 @@ export function createMockTypePX(options: MockTypePXOptions = {}): TypePX {
         return
       }
       if (snapshot.phase === 'finished') return
+
+      if (
+        !preservesLockedWords(snapshot.committed, action.value.normalize('NFC'))
+      ) {
+        if (snapshot.preview !== null) {
+          snapshot = { ...snapshot, preview: null }
+          notify()
+        }
+        return
+      }
 
       if (action.type === 'composition') {
         const nextPreview = action.value.normalize('NFC')

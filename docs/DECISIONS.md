@@ -10,3 +10,5 @@
 | Duyệt tại U01 | Hướng giao diện và wireframe Gemini đề xuất | PO xem mẫu với nội dung VI thật trước khi dựng màn hình |
 | Cần xác minh tại C01 | Sự kiện viết lại hậu tố của bộ gõ, kể cả khi không có composition events | Codex ghi trace thật; khi còn nhập nhằng, đề xuất chốt lỗi theo ranh giới từ trước khi khóa công thức |
 | Để sau | Đồng bộ cloud, lớp học, multiplayer, xếp hạng, engine game dùng chung | Chưa cần cho pilot. Quyết định storage lớn hơn sau khi đo dung lượng thực tế |
+
+Ngày 28/11, sau khi thử U01, PO yêu cầu căn cụm Test vào giữa, khóa cả từ sai sau Space và đổi theme bằng ô lan từ nút theo hai chiều. Giữ hướng đọc trái sang phải trong vùng gõ.

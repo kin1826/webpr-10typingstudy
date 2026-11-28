@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom'
 import {
   useCallback,
   useEffect,
@@ -50,6 +51,32 @@ export function AppShell({ children }: { children?: ReactNode }) {
 
   const isDark = settings.theme === 'dark'
 
+  function toggleTheme(button: HTMLButtonElement) {
+    const applyTheme = () =>
+      handleUpdateSettings({ theme: isDark ? 'light' : 'dark' })
+    if (
+      !document.startViewTransition ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      applyTheme()
+      return
+    }
+
+    const bounds = button.getBoundingClientRect()
+    const root = document.documentElement
+    root.style.setProperty('--theme-top', bounds.top + 'px')
+    root.style.setProperty('--theme-left', bounds.left + 'px')
+    root.style.setProperty(
+      '--theme-bottom',
+      root.clientHeight - bounds.bottom + 'px',
+    )
+    root.style.setProperty(
+      '--theme-right',
+      root.clientWidth - bounds.right + 'px',
+    )
+    document.startViewTransition(() => flushSync(applyTheme))
+  }
+
   return (
     <SettingsProvider
       value={{ settings, updateSettings: handleUpdateSettings }}
@@ -100,9 +127,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
                 type="button"
                 aria-label={isDark ? strings.themeToLight : strings.themeToDark}
                 title={isDark ? strings.themeToLight : strings.themeToDark}
-                onClick={() =>
-                  handleUpdateSettings({ theme: isDark ? 'light' : 'dark' })
-                }
+                onClick={(event) => toggleTheme(event.currentTarget)}
                 className="tp-icon-btn"
               >
                 {isDark ? (
