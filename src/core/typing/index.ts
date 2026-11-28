@@ -1,17 +1,12 @@
 import type {
   SessionConfig,
   SessionController,
-  TypingMetrics,
   TypingSession,
   WordBank,
 } from '../../contracts'
 import { createWordStream, wordBanks } from '../../data/wordbanks'
-import {
-  changedRange,
-  compareText,
-  graphemes,
-  preservesLockedWords,
-} from './text'
+import { createTypingMetrics } from '../metrics'
+import { changedRange, compareText, graphemes, lockedWordPrefix } from './text'
 
 const durationMs = 60_000
 const tickMs = 250
@@ -39,22 +34,6 @@ const browserClock: SessionClock = {
   },
 }
 
-function initialMetrics(): TypingMetrics {
-  return {
-    wpm: 0,
-    rawWpm: 0,
-    cpm: 0,
-    accuracy: 0,
-    consistency: 0,
-    entered: 0,
-    correct: 0,
-    incorrect: 0,
-    extra: 0,
-    skipped: 0,
-    correctedErrors: 0,
-  }
-}
-
 export function createSession(
   config: TestConfig,
   options: SessionOptions = {},
@@ -75,8 +54,7 @@ export function createSession(
   let firstEntry: string | undefined
   let words: string[][] = []
   let committed: string[] = []
-  let errorCount = 0
-  let errorsByCharacter: Record<string, number> = Object.create(null)
+  let tracker = createTypingMetrics()
 
   function append(entry: string) {
     words.push(...entry.split(' ').map(graphemes))
@@ -109,7 +87,7 @@ export function createSession(
       caret: 0,
       focused,
       remainingMs: durationMs,
-      metrics: initialMetrics(),
+      metrics: tracker.summarize(0, { correct: 0, incorrect: 0, extra: 0 }),
       marks: Array.from(
         {
           length: words.reduce((n, word) => n + word.length, words.length - 1),
@@ -128,25 +106,13 @@ export function createSession(
     }
   }
 
-  function withRates(metrics: TypingMetrics, elapsed: number): TypingMetrics {
-    const minutes = elapsed / durationMs
-    if (minutes <= 0) return metrics
-    const cpm = metrics.correct / minutes
-    return {
-      ...metrics,
-      cpm,
-      wpm: cpm / 5,
-      rawWpm: metrics.entered / (5 * minutes),
-    }
-  }
-
   function expire(now: number, focused = snapshot.focused): boolean {
     if (deadline === null || now < deadline) return false
     cancelTick?.()
     cancelTick = undefined
     const endedAt = new Date(clock.wallNow() - (now - deadline)).toISOString()
     deadline = null
-    const metrics = withRates(snapshot.metrics, durationMs)
+    const metrics = tracker.summarize(durationMs, snapshot.metrics)
     publish({
       ...snapshot,
       phase: 'finished',
@@ -161,8 +127,8 @@ export function createSession(
         endedAt,
         elapsedMs: durationMs,
         metrics,
-        samples: [],
-        errorsByCharacter: { ...errorsByCharacter },
+        samples: tracker.sample(durationMs),
+        errorsByCharacter: tracker.getErrorsByCharacter(),
       },
     })
     return true
@@ -181,7 +147,10 @@ export function createSession(
           publish({
             ...snapshot,
             remainingMs,
-            metrics: withRates(snapshot.metrics, durationMs - remainingMs),
+            metrics: tracker.summarize(
+              durationMs - remainingMs,
+              snapshot.metrics,
+            ),
           })
         }
       },
@@ -213,7 +182,8 @@ export function createSession(
       if (snapshot.phase === 'finished') return
 
       const value = action.value.normalize('NFC')
-      if (!preservesLockedWords(snapshot.committed, value)) {
+      const lockedPrefix = lockedWordPrefix(snapshot.committed)
+      if (!value.startsWith(lockedPrefix)) {
         if (snapshot.preview !== null) publish({ ...snapshot, preview: null })
         return
       }
@@ -225,6 +195,11 @@ export function createSession(
       const input = graphemes(value).filter(
         (character) => character === ' ' || !/\s/u.test(character),
       )
+      // A combining mark can attach to a space and make it a discarded grapheme.
+      if (!input.join('').startsWith(lockedPrefix)) {
+        if (snapshot.preview !== null) publish({ ...snapshot, preview: null })
+        return
+      }
       const oldWordCount = words.length
       const { accepted, marks, word, position, correct, incorrect, extra } =
         compareText(input, words, () => append(nextEntry()))
@@ -244,39 +219,29 @@ export function createSession(
       for (let index = 0; index < pending; index += 1) marks.push('pending')
 
       const { start, beforeEnd, afterEnd } = changedRange(committed, accepted)
-      let correctedErrors = snapshot.metrics.correctedErrors
+      const sameLengthEdit = beforeEnd === afterEnd
+      let corrected = 0
       for (let index = start; index < beforeEnd; index += 1) {
+        if (sameLengthEdit && committed[index] === accepted[index]) continue
         const mark = snapshot.marks[index]
-        if (mark === 'incorrect' || mark === 'extra') correctedErrors += 1
+        if (mark === 'incorrect' || mark === 'extra') corrected += 1
       }
+      let addedCorrect = 0
+      const mistakes: string[] = []
       for (let index = start; index < afterEnd; index += 1) {
-        const mark = marks[index]
-        if (mark === 'incorrect' || mark === 'extra') {
-          errorCount += 1
-          const character = accepted[index]
-          errorsByCharacter[character] = (errorsByCharacter[character] ?? 0) + 1
-        }
+        if (sameLengthEdit && committed[index] === accepted[index]) continue
+        if (marks[index] === 'correct') addedCorrect += 1
+        else mistakes.push(accepted[index])
       }
       committed = accepted
-      const entered = snapshot.metrics.entered + afterEnd - start
       if (deadline === null) {
         deadline = now + durationMs
         scheduleTick(snapshot.id, durationMs)
       }
       const remainingMs = deadline - now
-      const metrics = withRates(
-        {
-          ...snapshot.metrics,
-          correct,
-          incorrect,
-          extra,
-          correctedErrors,
-          entered,
-          accuracy:
-            entered === 0 ? 0 : (100 * (entered - errorCount)) / entered,
-        },
-        durationMs - remainingMs,
-      )
+      const elapsed = durationMs - remainingMs
+      tracker.record(elapsed, addedCorrect, mistakes, corrected)
+      const metrics = tracker.summarize(elapsed, { correct, incorrect, extra })
       publish({
         ...snapshot,
         phase: 'running',
@@ -295,8 +260,7 @@ export function createSession(
       cancelTick = undefined
       deadline = null
       committed = []
-      errorCount = 0
-      errorsByCharacter = Object.create(null)
+      tracker = createTypingMetrics()
       publish(newSnapshot(snapshot.focused))
     },
     dispose() {
