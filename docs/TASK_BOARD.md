@@ -8,11 +8,11 @@ Mỗi dòng là một task. Cột “Từ” ghi dependency và đầu vào, hai
 | B00 | 00 | Leader | P0 | DONE | P00 được duyệt | Scaffold, cấu hình, CI, provider và worktree | Cùng HEAD, npm ci, quality gates pass |
 | C01 | 01 | Codex | P0 | DONE | B00, types | Core session, timer, word bank, input adapter và trace IME | Fake clock, reset, NFC, preview/commit; báo trace thật và giới hạn |
 | U01 | 01 | Gemini | P0 | DONE | B00, design brief | Wireframe để PO duyệt, tokens, shell, theme, Test tĩnh với mock | Hai theme, responsive, Tab tới vùng nhập, mock typecheck |
-| C02 | 02 | Codex | P0 | READY | C01 | Hoàn thiện Test engine, metrics, samples, services settings/history | Số liệu khớp fixture, lưu lặp an toàn, tab nền hết giờ |
-| U02 | 02 | Gemini | P0 | READY | U01 | Test tương tác, Settings, kết quả, chart | RTL cho caret, focus, nhập thừa, Settings, làm lại |
-| I02 | 02 | Leader | P0 | BACKLOG | C02 + U02 | App nối service thật và routes | E2E Test cả VI/EN, xác minh IME và lưu sau reload |
-| C03 | 03 | Codex | P0 | BACKLOG | I02 | Schema và dữ liệu một chương, mapping, progress | Chọn bài, học lại, đạt 95%, load lại |
-| U03 | 03 | Gemini | P0 | BACKLOG | I02 | Danh mục, vùng học, QWERTY, hai tay SVG | Phím và ngón khớp mapping, focus và mobile dùng được |
+| C02 | 02 | Codex | P0 | DONE | C01 | Hoàn thiện Test engine, metrics, samples, services settings/history | Số liệu khớp fixture, lưu lặp an toàn, tab nền hết giờ |
+| U02 | 02 | Gemini | P0 | DONE | U01 | Test tương tác, Settings, kết quả, chart | RTL cho caret, focus, nhập thừa, Settings, làm lại |
+| I02 | 02 | Leader | P0 | DONE | C02 + U02 | App nối service thật và routes | E2E Test cả VI/EN, xác minh IME và lưu sau reload |
+| C03 | 03 | Codex | P0 | READY | I02 | Schema và dữ liệu một chương, mapping, progress | Chọn bài, học lại, đạt 95%, load lại |
+| U03 | 03 | Gemini | P0 | READY | I02 | Danh mục, vùng học, QWERTY, hai tay SVG | Phím và ngón khớp mapping, focus và mobile dùng được |
 | I03 | 03 | Leader | P0 | BACKLOG | C03 + U03 | Nối Study, bàn giao pilot | Hoàn tất một chương với adapter thật, PO xem trong ngữ cảnh lớp |
 | C04 | 03 | Codex | P1 | BACKLOG | I03 | Mở rộng bài học đủ 14 nhóm | Validate toàn bộ ID, mapping, stage và PO duyệt nội dung |
 | U04 | 04 | Gemini | P1 | BACKLOG | I03 + C02 | History, PB, thống kê lỗi và polish | Lọc VI/EN, xóa, empty state, phân biệt ký tự và phím |

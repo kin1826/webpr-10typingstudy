@@ -25,3 +25,9 @@ Leader chạy lại lint, typecheck, 33 unit/component test, build và 1 E2E pro
 ## PO duyệt U01, mở Phase 02
 
 PO đã thử và duyệt màn Test với bố cục giữa trang, khóa từ sau Space, hiệu ứng đổi theme và caret trượt 70 ms. C01 và U01 hoàn tất. C02 và U02 sẵn sàng chạy song song trong hai phiên hiện có. Leader nhận hai bàn giao để nối service thật và chạy E2E tại I02.
+
+## I02 · Test VI/EN trên service thật
+
+C02 và U02 đã tích hợp qua createTypePX và ServicesProvider cho cả dev và production. Lint, typecheck, 54 unit/component test, build và 3 E2E đạt. Playwright dùng clock điều khiển để kiểm tra hết 60 giây sau khi blur, khóa từ sai/đúng theo core (E2E thử từ đúng), lưu kết quả đúng một lần, 60 mẫu và đọc lại sau reload ở VI/EN. Telex macOS có trace C01; VNI/Windows thực tế còn mở. Bundle JS production 751,65 kB trước gzip; theo dõi tại mốc polish.
+
+C03 và U03 READY để dựng một chương Study pilot. Codex phụ trách lesson, mapping, progress; Gemini phụ trách danh mục, bài luyện, bàn phím và hai bàn tay theo mapping.
