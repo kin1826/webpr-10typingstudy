@@ -1,4 +1,5 @@
 import type { LessonChapter } from '../../contracts'
+import { curriculum } from './curriculum'
 
 export const chapters: readonly LessonChapter[] = [
   {
@@ -37,4 +38,5 @@ export const chapters: readonly LessonChapter[] = [
       },
     ],
   },
+  ...curriculum,
 ]

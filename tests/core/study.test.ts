@@ -20,10 +20,9 @@ function studyService() {
   }
 }
 
-it('publishes three selectable lessons and maps the ANSI QWERTY practice keys', () => {
+it('preserves the three pilot lessons and maps the ANSI QWERTY practice keys', () => {
   const { service } = studyService()
-  const [chapter, ...others] = service.getLessons()
-  expect(others).toEqual([])
+  const [chapter] = service.getLessons()
   expect(chapter.id).toBe('home')
   expect(chapter.lessons.map(({ id }) => id)).toEqual([
     'home-fj',
