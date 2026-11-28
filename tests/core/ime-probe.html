@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="vi">
+  <meta charset="utf-8" />
+  <title>TypePX C01 — IME trace</title>
+  <style>
+    output {
+      display: block;
+    }
+    pre {
+      margin: 0;
+    }
+  </style>
+  <p>Văn bản mẫu <strong>á ba trường Nguyễn đường phố</strong></p>
+  <label for="typing">Gõ thử tiếng Việt</label>
+  <textarea
+    id="typing"
+    rows="3"
+    cols="55"
+    spellcheck="false"
+    autocapitalize="off"
+    autocomplete="off"
+  ></textarea>
+  <button id="reset" type="button">Làm lại</button>
+  <output id="state" for="typing"></output>
+  <div id="trace"></div>
+  <script type="module" src="./ime-probe.ts"></script>
+</html>
