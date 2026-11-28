@@ -21,3 +21,7 @@ C01 (2158f6a) đã sửa lỗi selection. Các ca chỉnh ở đầu, khôi ph�
 U01 (f35f296) đã tích hợp để PO xem. Chạy npm run dev và mở /test để xem shell với adapter mẫu trong bộ nhớ. Production vẫn dùng entry baseline cho tới I02. Khi nối Core thật, U02 cần dùng bindTypingInput và kiểm tra lifecycle controller trong StrictMode. Chờ PO duyệt giao diện trước khi mở U02.
 
 Leader chạy lại lint, typecheck, 33 unit/component test, build và 1 E2E production baseline. Preview được kiểm tra bằng Chromium ở chiều rộng 1280 và 390 px: hiển thị timer, đổi theme, mở/đóng Settings, chuyển EN và gõ; hai kích thước đều vừa chiều ngang.
+
+## PO duyệt U01, mở Phase 02
+
+PO đã thử và duyệt màn Test với bố cục giữa trang, khóa từ sau Space, hiệu ứng đổi theme và caret trượt 70 ms. C01 và U01 hoàn tất. C02 và U02 sẵn sàng chạy song song trong hai phiên hiện có. Leader nhận hai bàn giao để nối service thật và chạy E2E tại I02.

@@ -7,9 +7,9 @@ Mỗi dòng là một task. Cột “Từ” ghi dependency và đầu vào, hai
 | P00 | 00 | Leader | P0 | DONE | Brief PO | Hồ sơ product, plan, prompts, types | Đủ 15 tài liệu và contract, PO review |
 | B00 | 00 | Leader | P0 | DONE | P00 được duyệt | Scaffold, cấu hình, CI, provider và worktree | Cùng HEAD, npm ci, quality gates pass |
 | C01 | 01 | Codex | P0 | DONE | B00, types | Core session, timer, word bank, input adapter và trace IME | Fake clock, reset, NFC, preview/commit; báo trace thật và giới hạn |
-| U01 | 01 | Gemini | P0 | REVIEW | B00, design brief | Wireframe để PO duyệt, tokens, shell, theme, Test tĩnh với mock | Hai theme, responsive, Tab tới vùng nhập, mock typecheck |
+| U01 | 01 | Gemini | P0 | DONE | B00, design brief | Wireframe để PO duyệt, tokens, shell, theme, Test tĩnh với mock | Hai theme, responsive, Tab tới vùng nhập, mock typecheck |
 | C02 | 02 | Codex | P0 | READY | C01 | Hoàn thiện Test engine, metrics, samples, services settings/history | Số liệu khớp fixture, lưu lặp an toàn, tab nền hết giờ |
-| U02 | 02 | Gemini | P0 | BACKLOG | U01 | Test tương tác, Settings, kết quả, chart | RTL cho caret, focus, nhập thừa, Settings, làm lại |
+| U02 | 02 | Gemini | P0 | READY | U01 | Test tương tác, Settings, kết quả, chart | RTL cho caret, focus, nhập thừa, Settings, làm lại |
 | I02 | 02 | Leader | P0 | BACKLOG | C02 + U02 | App nối service thật và routes | E2E Test cả VI/EN, xác minh IME và lưu sau reload |
 | C03 | 03 | Codex | P0 | BACKLOG | I02 | Schema và dữ liệu một chương, mapping, progress | Chọn bài, học lại, đạt 95%, load lại |
 | U03 | 03 | Gemini | P0 | BACKLOG | I02 | Danh mục, vùng học, QWERTY, hai tay SVG | Phím và ngón khớp mapping, focus và mobile dùng được |

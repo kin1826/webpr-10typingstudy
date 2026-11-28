@@ -25,7 +25,7 @@ function Caret({
 }) {
   return (
     <>
-      <span ref={caretRef} className="tp-caret" aria-hidden="true" />
+      <span ref={caretRef} className="tp-caret-anchor" aria-hidden="true" />
       {preview ? (
         <span className="tp-preview-chip" data-testid="ime-preview">
           {preview}
@@ -48,7 +48,7 @@ export function TypingPrompt({
 }) {
   const viewportRef = useRef<HTMLDivElement>(null)
   const caretRef = useRef<HTMLSpanElement>(null)
-  const [scrollY, setScrollY] = useState(0)
+  const [caret, setCaret] = useState({ x: 0, y: 0, line: 0, scrollY: 0 })
 
   const { words, totalCount } = useMemo(
     () =>
@@ -66,27 +66,32 @@ export function TypingPrompt({
   useLayoutEffect(() => {
     const viewportEl = viewportRef.current
     const caretEl = caretRef.current
-    if (!viewportEl || !caretEl) {
-      setScrollY(0)
-      return
-    }
-    const computed = getComputedStyle(viewportEl)
-    const rawLineHeight = parseFloat(computed.lineHeight)
-    const fallbackLineHeight = parseFloat(computed.fontSize) * 1.8
-    const lineHeight =
-      Number.isFinite(rawLineHeight) && rawLineHeight > 0
-        ? rawLineHeight
-        : fallbackLineHeight
-    if (!Number.isFinite(lineHeight) || lineHeight <= 0) return
+    if (!viewportEl || !caretEl) return
 
-    const currentLine = Math.max(
-      0,
-      Math.floor((caretEl.offsetTop - 2) / lineHeight),
-    )
-    const targetScrollLine =
-      lines === 1 ? currentLine : Math.max(0, currentLine - (lines - 2))
-    setScrollY(Math.round(targetScrollLine * lineHeight))
-  }, [clampedCaret, fontSize, lines, words])
+    function measure(viewport: HTMLElement, anchor: HTMLElement) {
+      const lineHeight = parseFloat(getComputedStyle(viewport).lineHeight)
+      if (!(lineHeight > 0)) return
+      const x = anchor.offsetLeft
+      const y = anchor.offsetTop
+      const line = Math.max(0, Math.floor((y - 2) / lineHeight))
+      const firstLine = lines === 1 ? line : Math.max(0, line - (lines - 2))
+      const scrollY = Math.round(firstLine * lineHeight)
+      setCaret((previous) =>
+        previous.x === x &&
+        previous.y === y &&
+        previous.scrollY === scrollY &&
+        previous.line === line
+          ? previous
+          : { x, y, line, scrollY },
+      )
+    }
+
+    measure(viewportEl, caretEl)
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => measure(viewportEl, caretEl))
+    observer.observe(viewportEl)
+    return () => observer.disconnect()
+  }, [clampedCaret, fontSize, lines, words, session.preview])
 
   const viewportStyle = {
     '--typing-font-size': FONT_SIZE_VARS[fontSize],
@@ -102,8 +107,14 @@ export function TypingPrompt({
     >
       <div
         className="tp-typing-flow"
-        style={{ transform: `translateY(-${scrollY}px)` }}
+        style={{ transform: `translateY(${-caret.scrollY}px)` }}
       >
+        <span
+          key={`${session.id}-${caret.line}`}
+          className="tp-caret"
+          aria-hidden="true"
+          style={{ transform: `translate(${caret.x}px, ${caret.y}px)` }}
+        />
         {words.map((word) => {
           const isLastWord = word.wordIndex === words.length - 1
           const activeWord =

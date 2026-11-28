@@ -240,6 +240,7 @@
 }
 
 .tp-typing-flow {
+  position: relative;
   transition: transform var(--transition-fast) ease-out;
   will-change: transform;
 }
@@ -281,13 +282,20 @@
   border-radius: 2px;
 }
 
-.tp-caret {
-  position: relative;
+.tp-caret-anchor {
   display: inline-block;
   width: 0;
   height: 1.2em;
   vertical-align: text-bottom;
   pointer-events: none;
+}
+
+.tp-caret {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  transition: transform 70ms ease-out;
 }
 
 .tp-caret::before {
