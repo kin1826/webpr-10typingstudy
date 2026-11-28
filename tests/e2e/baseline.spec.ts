@@ -76,3 +76,32 @@ test('renders only the active Vietnamese composition and accepts its final NFC t
     firstWord + ' trường',
   )
 })
+
+test('keeps native caret during a Vietnamese delete-and-insert rewrite', async ({
+  page,
+}) => {
+  await page.goto('/test')
+  await page.getByRole('button', { name: 'Mở cài đặt bài kiểm tra' }).click()
+  await page.getByRole('switch', { name: 'Hiển thị vùng nhập' }).click()
+  await page.keyboard.press('Escape')
+  const input = page.locator('textarea.tp-visible-input')
+  const firstWord = await page.locator('.tp-word').first().innerText()
+  const prefix = firstWord + ' '
+  await input.focus()
+  await page.keyboard.insertText(prefix + 'thanh')
+  await input.evaluate(
+    (element, offset) =>
+      (element as HTMLTextAreaElement).setSelectionRange(offset, offset),
+    prefix.length + 3,
+  )
+  await page.keyboard.press('Backspace')
+  await expect(input).toHaveValue(prefix + 'thnh')
+  await page.keyboard.insertText('à')
+  await expect(input).toHaveValue(prefix + 'thành')
+
+  await input.evaluate((element) =>
+    (element as HTMLTextAreaElement).setSelectionRange(0, 1),
+  )
+  await page.keyboard.insertText('x')
+  await expect(input).toHaveValue(prefix + 'thành')
+})

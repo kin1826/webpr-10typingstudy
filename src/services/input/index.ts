@@ -4,7 +4,11 @@ const blockedInput = /^(insertFrom(?:Paste|Drop)|insert(?:LineBreak|Paragraph))/
 const compositionInput = /Composition/
 
 export const bindTypingInput: BindTypingInput = (element, session) => {
-  let sessionId = session.getSnapshot().id
+  const { config, id } = session.getSnapshot()
+  // Vietnamese keyboards can rewrite a vowel through separate delete and
+  // insert events. Both events must use the browser's selection.
+  const nativeWordEditing = config.mode === 'test' && config.language === 'vi'
+  let sessionId = id
   let composing = false
   // An OS composition can finish after the controller has reset or expired.
   let discardedComposition = false
@@ -47,7 +51,7 @@ export const bindTypingInput: BindTypingInput = (element, session) => {
     if (session.getSnapshot().phase === 'finished') return
     editFromEnd = undefined
     discardedTail = null
-    composing = caretAtEnd() || selectedInCurrentWord()
+    composing = nativeWordEditing || caretAtEnd() || selectedInCurrentWord()
     discardedComposition = !composing
   }
 
@@ -73,7 +77,7 @@ export const bindTypingInput: BindTypingInput = (element, session) => {
   function commit() {
     session.dispatch({ type: 'commit', value: element.value })
     sync()
-    moveCaretToEnd()
+    if (!nativeWordEditing) moveCaretToEnd()
   }
 
   function isDiscardedInput(event: InputEvent) {
@@ -98,7 +102,7 @@ export const bindTypingInput: BindTypingInput = (element, session) => {
       return
     }
     discardedTail = null
-    if (!composing && !fromEnd) {
+    if (!nativeWordEditing && !composing && !fromEnd) {
       discardedComposition ||= input.isComposing
       sync()
       moveCaretToEnd()
@@ -125,8 +129,8 @@ export const bindTypingInput: BindTypingInput = (element, session) => {
       if (discarded && event.defaultPrevented) discardedTail = null
       return
     }
-    // Leave the IME in control of selection throughout an active composition.
-    if (composing) return
+    // Core validates the locked prefix when the browser provides the new text.
+    if (nativeWordEditing || composing) return
     const replacesSelection =
       selectedInCurrentWord() &&
       (input.isComposing ||

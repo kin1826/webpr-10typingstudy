@@ -1,16 +1,18 @@
 import { afterEach, expect, it } from 'vitest'
+import type { Language } from '../../src/contracts'
 import { createSession } from '../../src/core/typing'
 import { bindTypingInput } from '../../src/services/input'
-import { fakeClock, viFixture } from './fixtures'
+import { enFixture, fakeClock, viFixture } from './fixtures'
 
-function setup() {
+function setup(language: Language = 'vi') {
   const time = fakeClock()
+  const fixture = language === 'vi' ? viFixture : enFixture
   const session = createSession(
-    { mode: 'test', language: 'vi' },
+    { mode: 'test', language },
     {
       clock: time.clock,
-      random: viFixture.random,
-      wordBank: viFixture.bank,
+      random: fixture.random,
+      wordBank: fixture.bank,
     },
   )
   const element = document.createElement('textarea')
@@ -218,7 +220,7 @@ it('replays macOS Telex where Space is included in the first composition commit'
 it.each(['cancelable', 'non-cancelable', 'missing'] as const)(
   'rejects typing after Home with %s beforeinput and restores the end caret',
   (beforeInput) => {
-    const { session, element, input } = setup()
+    const { session, element, input } = setup('en')
     element.focus()
     input('ab')
     const snapshot = session.getSnapshot()
@@ -247,7 +249,7 @@ it.each(['cancelable', 'non-cancelable', 'missing'] as const)(
   },
 )
 
-it('lets composition started at the end manage its own selection while adding a tone', () => {
+it('preserves the native selection while adding and committing a tone', () => {
   const { session, element, compose, input } = setup()
   input('á ba ')
   const committed = session.getSnapshot()
@@ -286,10 +288,10 @@ it('lets composition started at the end manage its own selection while adding a 
     committed: 'á ba trường',
     caret: 11,
   })
-  expect(element.selectionStart).toBe(element.value.length)
+  expect(element.selectionStart).toBe(9)
 })
 
-it('accepts a native replacement over the current word suffix and returns to the end', () => {
+it('accepts a native replacement over the current word suffix and keeps its caret', () => {
   const { session, element, input } = setup()
   input('á ba truong')
   element.setSelectionRange(7, element.value.length)
@@ -312,11 +314,11 @@ it('accepts a native replacement over the current word suffix and returns to the
     committed: 'á ba trường',
     caret: 11,
   })
-  expect(element.selectionEnd).toBe(element.value.length)
+  expect(element.selectionEnd).toBe(9)
 })
 
-it('discards a composition that starts away from the end', () => {
-  const { session, element, compose, input } = setup()
+it('discards an English composition that starts away from the end', () => {
+  const { session, element, compose, input } = setup('en')
   input('ab')
   const snapshot = session.getSnapshot()
   element.setSelectionRange(0, 0)
