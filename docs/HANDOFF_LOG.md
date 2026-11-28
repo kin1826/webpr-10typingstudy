@@ -35,3 +35,7 @@ C03 và U03 READY để dựng một chương Study pilot. Codex phụ trách le
 ## 29/11/2026 · Tiếp tục Phase 03
 
 PO xác nhận đã sửa xong lỗi ViKey. Hai worktree đã có bản sửa 368adb2. C03 và U03 ở READY. Chương pilot đề xuất gồm ba bài từ nhận biết F/J đến phối hợp với Space. Hai brief nằm trong docs/prompts/C03_CORE.md và docs/prompts/U03_FRONTEND.md. Khi hai phiên bàn giao, Leader kiểm tra học hết chương, làm lại và khôi phục tiến độ sau reload trên service thật tại I03.
+
+## I03 · Chương Study chờ PO duyệt
+
+C03 và U03 đã tích hợp trên integration/v1. Lint, typecheck, build, 69 unit/component test và 7 E2E đạt. E2E Study mở bài từ danh mục, kiểm tra phím F và ngón trỏ trái, gõ sai dưới 95%, học lại, hoàn tất cả ba bài và đọc lại tiến độ 3/3 sau reload. E2E ViKey cho “quyển” và “sách” vẫn đạt. Build cảnh báo bundle JS 787,40 kB trước gzip. PO xem /study để duyệt nội dung và trải nghiệm trước khi mở C04/U04.
