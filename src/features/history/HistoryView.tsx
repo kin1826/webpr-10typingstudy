@@ -39,6 +39,8 @@ export function HistoryView() {
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const clearBtnRef = useRef<HTMLButtonElement>(null)
+  const activeFilterRef = useRef<HTMLButtonElement>(null)
+  const restoreFocusRef = useRef(false)
 
   const results = useMemo(() => {
     void refreshTick
@@ -89,16 +91,26 @@ export function HistoryView() {
   }, [results])
 
   const handleCloseConfirm = useCallback(() => {
+    restoreFocusRef.current = true
     setConfirmOpen(false)
-    clearBtnRef.current?.focus()
   }, [])
 
   const handleConfirmClear = useCallback(() => {
     services.clearHistory(filterLang)
+    restoreFocusRef.current = true
     setConfirmOpen(false)
     setExpandedId(null)
     setRefreshTick((t) => t + 1)
   }, [services, filterLang])
+
+  useEffect(() => {
+    if (confirmOpen || !restoreFocusRef.current) return
+    restoreFocusRef.current = false
+    const target = results.length
+      ? clearBtnRef.current
+      : activeFilterRef.current
+    target?.focus()
+  }, [confirmOpen, results.length])
 
   const renderRunDetails = (run: TypingResult) => {
     const charErrors = Object.entries(run.errorsByCharacter)
@@ -191,6 +203,7 @@ export function HistoryView() {
                 <button
                   key={lang}
                   type="button"
+                  ref={active ? activeFilterRef : undefined}
                   aria-pressed={active}
                   onClick={() => setFilterLang(lang)}
                   className="tp-lang-btn tp-history-filter-btn"

@@ -47,3 +47,7 @@ Gemini thu gọn màn luyện và thêm hộp hướng dẫn theo bài. Chromium
 ## PO duyệt I03, mở C04 và U04
 
 PO duyệt màn luyện Study sau khi kiểm tra bản sửa. I03 DONE. C04 và U04 có thể chạy song song trong hai worktree hiện có. Brief nằm trong docs/prompts/C04_CORE.md và docs/prompts/U04_FRONTEND.md. Leader nghiệm thu Test, Study và History tại I04 sau khi nhận cả hai bàn giao.
+
+## I04 · Test, Study và History chờ PO duyệt
+
+Đã tích hợp C04 và U04. Study có 34 bài trong 14 nhóm, kiểm thử hoàn tất mỗi bài qua Study controller và đọc lại tiến độ cũ. History lọc VI/EN, xem kỷ lục và xu hướng, thống kê lỗi ký tự và xác nhận trước khi xóa. Leader sửa trả focus về nút xóa khi hủy và bộ lọc khi xóa xong. E2E tạo kết quả Test VI/EN, hủy bằng Esc, xóa VI và tải lại xác nhận EN vẫn còn. Lint, typecheck, build, 80 unit/component test và 8 E2E đạt. Build còn cảnh báo kích thước bundle. PO duyệt nội dung C04 và I04 trước khi mở mốc Games.
