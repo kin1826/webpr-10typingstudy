@@ -1,5 +1,7 @@
 export { TestView } from './TestView'
+export { TestResultView } from './TestResultView'
+export { ResultChart } from './ResultChart'
 export { TypingPrompt } from './TypingPrompt'
 export { buildDisplayWords } from './typingDisplay'
+export { playKeystrokeSound } from './typingSound'
 export type { DisplayChar, DisplayMark, DisplayWord } from './typingDisplay'
-

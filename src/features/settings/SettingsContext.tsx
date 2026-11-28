@@ -32,4 +32,3 @@ export function useAppSettings(): SettingsContextValue {
     updateSettings: (patch) => services.updateSettings(patch),
   }
 }
-
