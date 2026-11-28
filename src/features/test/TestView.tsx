@@ -1,6 +1,8 @@
 import { bindTypingInput } from '../../services/input'
 import {
+  useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -8,37 +10,97 @@ import {
 } from 'react'
 import { RotateCcw } from 'lucide-react'
 import { useServices } from '../../app/services'
+import type { SessionController, TypingSession } from '../../contracts'
 import { getUIStrings, useAppSettings } from '../settings'
+import { TestResultView } from './TestResultView'
 import { TypingPrompt } from './TypingPrompt'
+import { playKeystrokeSound } from './typingSound'
+
+const FALLBACK_SESSION: TypingSession = {
+  id: 'init',
+  phase: 'ready',
+  config: { mode: 'test', language: 'vi' },
+  target: '',
+  committed: '',
+  preview: null,
+  caret: 0,
+  focused: false,
+  remainingMs: 60000,
+  metrics: {
+    wpm: 0,
+    rawWpm: 0,
+    cpm: 0,
+    accuracy: 0,
+    consistency: 0,
+    entered: 0,
+    correct: 0,
+    incorrect: 0,
+    extra: 0,
+    skipped: 0,
+    correctedErrors: 0,
+  },
+  marks: [],
+  result: null,
+}
+
+const NOOP_SUBSCRIBE = () => () => {}
 
 export function TestView() {
   const services = useServices()
   const { settings } = useAppSettings()
   const strings = getUIStrings(settings.language)
 
-  const controller = useMemo(
-    () => services.createSession({ mode: 'test', language: settings.language }),
-    [services, settings.language],
-  )
+  const [controller, setController] = useState<SessionController | null>(null)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const nextController = services.createSession({
+      mode: 'test',
+      language: settings.language,
+    })
+    setController(nextController)
     return () => {
-      controller.dispose()
+      nextController.dispose()
     }
-  }, [controller])
+  }, [services, settings.language])
 
-  const session = useSyncExternalStore(
-    controller.subscribe,
-    controller.getSnapshot,
+  const subscribe = useCallback(
+    (listener: () => void) =>
+      controller ? controller.subscribe(listener) : NOOP_SUBSCRIBE(),
+    [controller],
   )
+  const getSnapshot = useCallback(
+    () => (controller ? controller.getSnapshot() : FALLBACK_SESSION),
+    [controller],
+  )
+
+  const session = useSyncExternalStore(subscribe, getSnapshot)
 
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const keyboardIntentRef = useRef(false)
+  const focusPendingRef = useRef(false)
+  const savedResultIdsRef = useRef(new Set<string>())
+  const lastFeedbackRef = useRef<{
+    id: string
+    committed: string
+    preview: string | null
+    incorrect: number
+    extra: number
+  } | null>(null)
+
   const [keyboardFocused, setKeyboardFocused] = useState(false)
+
+  const isFinished = session.phase === 'finished'
+
   useEffect(() => {
     const element = textareaRef.current
-    if (element) return bindTypingInput(element, controller)
-  }, [controller, settings.showInput])
+    if (!controller || !element || isFinished) return
+    const unbind = bindTypingInput(element, controller)
+    if (focusPendingRef.current) {
+      focusPendingRef.current = false
+      element.focus()
+    }
+    return unbind
+  }, [controller, settings.showInput, isFinished])
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -57,6 +119,56 @@ export function TestView() {
     }
   }, [])
 
+  useEffect(() => {
+    const prev = lastFeedbackRef.current
+    const current = {
+      id: session.id,
+      committed: session.committed,
+      preview: session.preview,
+      incorrect: session.metrics.incorrect,
+      extra: session.metrics.extra,
+    }
+    lastFeedbackRef.current = current
+
+    if (!prev || prev.id !== session.id) return
+    if (!settings.sound || session.phase === 'finished') return
+
+    const committedChanged = session.committed !== prev.committed
+    const previewChanged =
+      session.preview !== prev.preview && session.preview !== null
+    if (!committedChanged && !previewChanged) return
+
+    const isError =
+      session.metrics.incorrect > prev.incorrect ||
+      session.metrics.extra > prev.extra
+    playKeystrokeSound(isError)
+  }, [
+    session.id,
+    session.phase,
+    session.committed,
+    session.preview,
+    session.metrics.incorrect,
+    session.metrics.extra,
+    settings.sound,
+  ])
+
+  const finishedResult = isFinished ? session.result : null
+
+  const previousBest = useMemo(
+    () =>
+      finishedResult
+        ? services.getPersonalBest(finishedResult.language, finishedResult.id)
+        : null,
+    [services, finishedResult],
+  )
+
+  useEffect(() => {
+    if (!finishedResult) return
+    if (savedResultIdsRef.current.has(finishedResult.id)) return
+    savedResultIdsRef.current.add(finishedResult.id)
+    services.saveResult(finishedResult)
+  }, [services, finishedResult])
+
   const remainingSeconds = Math.max(
     0,
     Math.ceil((session.remainingMs ?? 60000) / 1000),
@@ -67,8 +179,25 @@ export function TestView() {
   }
 
   const handleRestart = () => {
-    controller.reset()
-    textareaRef.current?.focus()
+    if (!controller) return
+    setKeyboardFocused(false)
+    if (isFinished) {
+      focusPendingRef.current = true
+      controller.reset()
+    } else {
+      controller.reset()
+      textareaRef.current?.focus()
+    }
+  }
+
+  if (isFinished && finishedResult) {
+    return (
+      <TestResultView
+        result={finishedResult}
+        previousBest={previousBest}
+        onRestart={handleRestart}
+      />
+    )
   }
 
   const inputElement = (
@@ -83,7 +212,7 @@ export function TestView() {
       autoCapitalize="off"
       spellCheck={false}
       rows={settings.showInput ? 1 : 3}
-      disabled={session.phase === 'finished'}
+      disabled={!controller || isFinished}
       className={settings.showInput ? 'tp-visible-input' : 'tp-hidden-input'}
       onFocus={() => setKeyboardFocused(keyboardIntentRef.current)}
       onBlur={() => setKeyboardFocused(false)}
@@ -125,7 +254,7 @@ export function TestView() {
       ) : null}
 
       <div className="tp-focus-slot">
-        {!session.focused && session.phase !== 'finished' ? (
+        {!session.focused && !isFinished ? (
           <button
             type="button"
             tabIndex={-1}
@@ -136,88 +265,6 @@ export function TestView() {
           </button>
         ) : null}
       </div>
-
-      {session.phase === 'finished' && session.result ? (
-        <section
-          aria-label={strings.resultSummary}
-          className="p-4 grid grid-cols-2 sm:grid-cols-4 gap-4"
-          style={{
-            backgroundColor: 'var(--surface)',
-            border: '1px solid var(--border)',
-            borderRadius: 'var(--radius-card)',
-          }}
-        >
-          <div>
-            <div
-              className="text-xs font-medium"
-              style={{ color: 'var(--text-secondary-strong)' }}
-            >
-              WPM
-            </div>
-            <div
-              className="text-2xl font-semibold"
-              style={{
-                fontFamily: 'var(--font-mono)',
-                fontVariantNumeric: 'tabular-nums',
-                color: 'var(--accent)',
-              }}
-            >
-              {Math.round(session.result.metrics.wpm)}
-            </div>
-          </div>
-          <div>
-            <div
-              className="text-xs font-medium"
-              style={{ color: 'var(--text-secondary-strong)' }}
-            >
-              Accuracy
-            </div>
-            <div
-              className="text-2xl font-semibold"
-              style={{
-                fontFamily: 'var(--font-mono)',
-                fontVariantNumeric: 'tabular-nums',
-              }}
-            >
-              {session.result.metrics.accuracy.toFixed(1)}%
-            </div>
-          </div>
-          <div>
-            <div
-              className="text-xs font-medium"
-              style={{ color: 'var(--text-secondary-strong)' }}
-            >
-              CPM
-            </div>
-            <div
-              className="text-2xl font-semibold"
-              style={{
-                fontFamily: 'var(--font-mono)',
-                fontVariantNumeric: 'tabular-nums',
-              }}
-            >
-              {Math.round(session.result.metrics.cpm)}
-            </div>
-          </div>
-          <div>
-            <div
-              className="text-xs font-medium"
-              style={{ color: 'var(--text-secondary-strong)' }}
-            >
-              Consistency
-            </div>
-            <div
-              className="text-2xl font-semibold"
-              style={{
-                fontFamily: 'var(--font-mono)',
-                fontVariantNumeric: 'tabular-nums',
-              }}
-            >
-              {Math.round(session.result.metrics.consistency)}%
-            </div>
-          </div>
-        </section>
-      ) : null}
 
       <div className="tp-actions">
         <button

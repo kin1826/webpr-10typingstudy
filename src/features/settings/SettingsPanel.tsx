@@ -69,18 +69,27 @@ export function SettingsPanel({
         </div>
 
         <div className="flex items-center justify-between gap-3">
-          <span
-            className="text-sm font-medium"
-            style={{ color: 'var(--text-secondary-strong)' }}
-          >
-            {strings.settingSound}
-          </span>
+          <div className="flex flex-col gap-0.5">
+            <span
+              className="text-sm font-medium"
+              style={{ color: 'var(--text-secondary-strong)' }}
+            >
+              {strings.settingSound}
+            </span>
+            <span
+              className="text-xs"
+              style={{ color: 'var(--text-secondary)' }}
+            >
+              {strings.settingSoundHint}
+            </span>
+          </div>
           <button
             type="button"
             role="switch"
             aria-checked={settings.sound}
+            aria-label={strings.settingSound}
             onClick={() => onUpdate({ sound: !settings.sound })}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold cursor-pointer"
+            className="inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 text-xs font-semibold cursor-pointer"
             style={{
               borderRadius: 'var(--radius-button)',
               border: '1px solid var(--border)',
@@ -148,12 +157,20 @@ export function SettingsPanel({
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <span
-            className="text-sm font-medium"
-            style={{ color: 'var(--text-secondary-strong)' }}
-          >
-            {strings.settingLines}
-          </span>
+          <div className="flex items-center justify-between gap-2">
+            <span
+              className="text-sm font-medium"
+              style={{ color: 'var(--text-secondary-strong)' }}
+            >
+              {strings.settingLines}
+            </span>
+            <span
+              className="text-xs font-medium"
+              style={{ color: 'var(--text-secondary-strong)' }}
+            >
+              {settings.lines} {strings.lineUnit}
+            </span>
+          </div>
           <div
             role="group"
             aria-label={strings.settingLines}
@@ -187,18 +204,27 @@ export function SettingsPanel({
         </div>
 
         <div className="flex items-center justify-between gap-3">
-          <span
-            className="text-sm font-medium"
-            style={{ color: 'var(--text-secondary-strong)' }}
-          >
-            {strings.settingShowInput}
-          </span>
+          <div className="flex flex-col gap-0.5">
+            <span
+              className="text-sm font-medium"
+              style={{ color: 'var(--text-secondary-strong)' }}
+            >
+              {strings.settingShowInput}
+            </span>
+            <span
+              className="text-xs"
+              style={{ color: 'var(--text-secondary)' }}
+            >
+              {strings.settingShowInputHint}
+            </span>
+          </div>
           <button
             type="button"
             role="switch"
             aria-checked={settings.showInput}
+            aria-label={strings.settingShowInput}
             onClick={() => onUpdate({ showInput: !settings.showInput })}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold cursor-pointer"
+            className="inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 text-xs font-semibold cursor-pointer"
             style={{
               borderRadius: 'var(--radius-button)',
               border: '1px solid var(--border)',
@@ -222,4 +248,3 @@ export function SettingsPanel({
     </>
   )
 }
-

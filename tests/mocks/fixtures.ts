@@ -1,6 +1,9 @@
 import type {
   KeyboardMapping,
+  Language,
   LessonChapter,
+  MetricsSample,
+  PersonalBest,
   TypingResult,
   TypingSession,
   UserSettings,
@@ -138,9 +141,6 @@ export function createMidSessionViFixture(): TypingSession {
   const target = MOCK_VI_WORDS.join(' ').normalize('NFC')
   const seg = new Intl.Segmenter('vi', { granularity: 'grapheme' })
   const graphemes = Array.from(seg.segment(target), (s) => s.segment)
-  // Target begins: "trường Nguyễn bầu trời..."
-  // Simulate "trường Ngu" committed where "u" is marked incorrect (underline check)
-  // and caret is right before "yễn", plus remaining words pending.
   const committed = 'trường Ngu'.normalize('NFC')
   const committedCount = Array.from(seg.segment(committed)).length
   const marks: TypingSession['marks'] = graphemes.map((_, idx) => {
@@ -176,7 +176,75 @@ export function createMidSessionViFixture(): TypingSession {
   }
 }
 
-export function createSampleResult(language: 'vi' | 'en'): TypingResult {
+export function createExtraCharsViFixture(): TypingSession {
+  const target = MOCK_VI_WORDS.join(' ').normalize('NFC')
+  const seg = new Intl.Segmenter('vi', { granularity: 'grapheme' })
+  const targetGraphemes = Array.from(seg.segment(target), (s) => s.segment)
+  const committed = 'trườngxy'.normalize('NFC')
+  const marks: TypingSession['marks'] = [
+    'correct',
+    'correct',
+    'correct',
+    'correct',
+    'correct',
+    'correct',
+    'extra',
+    'extra',
+    ...targetGraphemes.slice(6).map(() => 'pending' as const),
+  ]
+  return {
+    id: 'mock-session-vi-extra',
+    phase: 'running',
+    config: { mode: 'test', language: 'vi' },
+    target,
+    committed,
+    preview: null,
+    caret: 8,
+    focused: true,
+    remainingMs: 49000,
+    metrics: {
+      wpm: 38,
+      rawWpm: 45,
+      cpm: 190,
+      accuracy: 75,
+      consistency: 85,
+      entered: 8,
+      correct: 6,
+      incorrect: 0,
+      extra: 2,
+      skipped: 0,
+      correctedErrors: 0,
+    },
+    marks,
+    result: null,
+  }
+}
+
+export function createRichResultSamples(): MetricsSample[] {
+  const pattern = [
+    { wpm: 42, rawWpm: 46, errors: 0 },
+    { wpm: 48, rawWpm: 50, errors: 0 },
+    { wpm: 45, rawWpm: 52, errors: 1 },
+    { wpm: 51, rawWpm: 54, errors: 0 },
+    { wpm: 55, rawWpm: 56, errors: 0 },
+    { wpm: 52, rawWpm: 58, errors: 2 },
+    { wpm: 54, rawWpm: 56, errors: 0 },
+    { wpm: 57, rawWpm: 59, errors: 0 },
+    { wpm: 53, rawWpm: 56, errors: 1 },
+    { wpm: 56, rawWpm: 58, errors: 0 },
+    { wpm: 58, rawWpm: 60, errors: 0 },
+    { wpm: 54, rawWpm: 56, errors: 0 },
+  ]
+  return pattern.map((point, index) => ({
+    elapsedMs: (index + 1) * 5000,
+    ...point,
+  }))
+}
+
+export function createSampleResult(
+  language: Language = 'vi',
+  overrides?: Partial<TypingResult>,
+): TypingResult {
   return {
     id: `mock-result-${language}-1`,
     config: { mode: 'test', language },
@@ -184,22 +252,62 @@ export function createSampleResult(language: 'vi' | 'en'): TypingResult {
     endedAt: '2026-11-28T15:00:00.000Z',
     elapsedMs: 60000,
     metrics: {
-      wpm: 50,
-      rawWpm: 51,
-      cpm: 250,
+      wpm: 54,
+      rawWpm: 57,
+      cpm: 270,
       accuracy: 98.04,
-      consistency: 94.2,
-      entered: 255,
-      correct: 250,
-      incorrect: 0,
+      consistency: 91.4,
+      entered: 285,
+      correct: 270,
+      incorrect: 2,
+      extra: 1,
+      skipped: 0,
+      correctedErrors: 4,
+    },
+    samples: createRichResultSamples(),
+    errorsByCharacter:
+      language === 'vi' ? { á: 3, ư: 2, ' ': 1 } : { e: 2, t: 1 },
+    ...overrides,
+  }
+}
+
+export function createPreviousBestFixture(
+  language: Language = 'vi',
+  wpm = 50,
+  accuracy = 97.2,
+): PersonalBest {
+  return {
+    id: `mock-pb-${language}-prev`,
+    language,
+    endedAt: '2026-11-27T10:00:00.000Z',
+    metrics: {
+      wpm,
+      rawWpm: wpm + 2,
+      cpm: wpm * 5,
+      accuracy,
+      consistency: 90,
+      entered: wpm * 5 + 4,
+      correct: wpm * 5,
+      incorrect: 1,
       extra: 0,
       skipped: 0,
-      correctedErrors: 5,
+      correctedErrors: 2,
     },
-    samples: [
-      { elapsedMs: 1000, wpm: 48, rawWpm: 50, errors: 0 },
-      { elapsedMs: 2000, wpm: 52, rawWpm: 54, errors: 1 },
-    ],
-    errorsByCharacter: { á: 1 },
+  }
+}
+
+export function createFinishedSessionFixture(
+  language: Language = 'vi',
+  resultOverrides?: Partial<TypingResult>,
+): TypingSession {
+  const base = createReadySessionSnapshot(language, `mock-finished-${language}`)
+  const result = createSampleResult(language, resultOverrides)
+  return {
+    ...base,
+    phase: 'finished',
+    focused: false,
+    remainingMs: 0,
+    metrics: result.metrics,
+    result,
   }
 }
