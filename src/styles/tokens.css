@@ -1,0 +1,65 @@
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+  --bg: #ffffff;
+  --surface: #f5f6f8;
+  --surface-hover: #eceef2;
+  --border: #e2e5e9;
+  --text-primary: #18181b;
+  --text-secondary: #71717a;
+  --text-secondary-strong: #52525b;
+  --text-muted: #a1a1aa;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-contrast: #ffffff;
+  --success: #16a34a;
+  --success-text: #15803d;
+  --error: #dc2626;
+  --extra-bg: #fee2e2;
+  --extra-text: #b91c1c;
+  --shadow-popover: 0 8px 24px rgba(24, 24, 27, 0.08);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #141618;
+  --surface: #1e2124;
+  --surface-hover: #272b30;
+  --border: #303438;
+  --text-primary: #f1f3f5;
+  --text-secondary: #9ca3af;
+  --text-secondary-strong: #d1d5db;
+  --text-muted: #777e87;
+  --accent: #a3e635;
+  --accent-hover: #bef264;
+  --accent-contrast: #141618;
+  --success: #4ade80;
+  --success-text: #4ade80;
+  --error: #f87171;
+  --extra-bg: #2a1618;
+  --extra-text: #fca5a5;
+  --shadow-popover: 0 12px 28px rgba(0, 0, 0, 0.4);
+}
+
+:root {
+  --font-sans:
+    'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono:
+    'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas,
+    monospace;
+
+  --radius-tooltip: 4px;
+  --radius-button: 6px;
+  --radius-input: 6px;
+  --radius-card: 8px;
+  --radius-modal: 10px;
+
+  --transition-fast: 150ms;
+  --transition-theme: 180ms;
+
+  --typing-size-1: 1.125rem;
+  --typing-size-2: 1.25rem;
+  --typing-size-3: 1.5rem;
+  --typing-size-4: clamp(1.375rem, 6.2vw, 1.75rem);
+  --typing-size-5: clamp(1.5rem, 6.8vw, 2rem);
+}
