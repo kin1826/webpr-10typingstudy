@@ -50,3 +50,29 @@ for (const language of ['vi', 'en']) {
     expect(await history()).toEqual([result])
   })
 }
+
+test('renders only the active Vietnamese composition and accepts its final NFC text', async ({
+  page,
+}) => {
+  await page.goto('/test')
+  const firstWord = await page.locator('.tp-word').first().innerText()
+  const input = page.locator('textarea')
+  await input.focus()
+  await page.keyboard.insertText(firstWord + ' ')
+  const ime = await page.context().newCDPSession(page)
+  for (const draft of ['tru', 'trươ', 'trường'.normalize('NFD')]) {
+    await ime.send('Input.imeSetComposition', {
+      text: draft,
+      selectionStart: draft.length,
+      selectionEnd: draft.length,
+    })
+    await expect(page.getByTestId('ime-preview')).toHaveText(
+      draft.normalize('NFC'),
+    )
+  }
+  await ime.send('Input.insertText', { text: 'trường' })
+  await expect(page.getByTestId('ime-preview')).toHaveCount(0)
+  expect((await input.inputValue()).normalize('NFC')).toBe(
+    firstWord + ' trường',
+  )
+})

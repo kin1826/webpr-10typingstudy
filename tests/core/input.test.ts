@@ -328,3 +328,23 @@ it('discards a composition that starts away from the end', () => {
   expect(element.value).toBe('ab')
   expect(element.selectionStart).toBe(2)
 })
+
+it('accepts a keyboard replacing selected vowels in the active word', () => {
+  const { element, session, compose, input } = setup()
+  input('á ba truong')
+  element.setSelectionRange(7, 9)
+  const replace = new InputEvent('beforeinput', {
+    inputType: 'insertText',
+    data: 'ươ',
+    cancelable: true,
+  })
+  element.dispatchEvent(replace)
+  expect(replace.defaultPrevented).toBe(false)
+  input('á ba trương')
+  element.setSelectionRange(7, 11)
+  compose('compositionstart')
+  input('á ba trường', { isComposing: true })
+  expect(session.getSnapshot().preview).toBe('á ba trường')
+  compose('compositionend', 'ường')
+  expect(session.getSnapshot().committed).toBe('á ba trường')
+})

@@ -6,6 +6,7 @@ import {
   type CSSProperties,
 } from 'react'
 import type { Language, TypingSession, UserSettings } from '../../contracts'
+import { graphemes, lockedWordPrefix } from '../../core/typing/text'
 import { buildDisplayWords } from './typingDisplay'
 
 const FONT_SIZE_VARS: Record<UserSettings['fontSize'], string> = {
@@ -25,12 +26,12 @@ function Caret({
 }) {
   return (
     <>
-      <span ref={caretRef} className="tp-caret-anchor" aria-hidden="true" />
       {preview ? (
         <span className="tp-preview-chip" data-testid="ime-preview">
           {preview}
         </span>
       ) : null}
+      <span ref={caretRef} className="tp-caret-anchor" aria-hidden="true" />
     </>
   )
 }
@@ -62,6 +63,12 @@ export function TypingPrompt({
   )
 
   const clampedCaret = Math.max(0, Math.min(session.caret, totalCount))
+
+  // The adapter supplies a full textarea snapshot, including earlier words.
+  const draft = session.preview?.slice(
+    lockedWordPrefix(session.committed).length,
+  )
+  const draftLength = draft ? graphemes(draft).length : 0
 
   useLayoutEffect(() => {
     const viewportEl = viewportRef.current
@@ -134,9 +141,13 @@ export function TypingPrompt({
                 className="tp-word"
                 data-active={activeWord ? 'true' : 'false'}
               >
-                {word.chars.map((item) => (
+                {activeWord && draft !== undefined ? (
+                  <Caret caretRef={caretRef} preview={draft} />
+                ) : null}
+                {word.chars.slice(activeWord ? draftLength : 0).map((item) => (
                   <span key={item.displayIndex}>
-                    {clampedCaret === item.displayIndex ? (
+                    {draft === undefined &&
+                    clampedCaret === item.displayIndex ? (
                       <Caret caretRef={caretRef} preview={session.preview} />
                     ) : null}
                     <span className="tp-char" data-mark={item.mark}>
@@ -144,7 +155,7 @@ export function TypingPrompt({
                     </span>
                   </span>
                 ))}
-                {caretAfterWordLetters ? (
+                {draft === undefined && caretAfterWordLetters ? (
                   <Caret caretRef={caretRef} preview={session.preview} />
                 ) : null}
               </span>

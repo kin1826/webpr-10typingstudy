@@ -16,6 +16,13 @@ export const bindTypingInput: BindTypingInput = (element, session) => {
     return element.selectionStart === end && element.selectionEnd === end
   }
 
+  function selectedInCurrentWord() {
+    return (
+      element.selectionStart !== element.selectionEnd &&
+      element.selectionStart > element.value.lastIndexOf(' ')
+    )
+  }
+
   function moveCaretToEnd() {
     if (!caretAtEnd()) {
       const end = element.value.length
@@ -31,7 +38,7 @@ export const bindTypingInput: BindTypingInput = (element, session) => {
       composing = false
       editFromEnd = undefined
     }
-    if (!composing && element.value !== snapshot.committed) {
+    if (!composing && element.value.normalize('NFC') !== snapshot.committed) {
       element.value = snapshot.committed
     }
   }
@@ -40,7 +47,7 @@ export const bindTypingInput: BindTypingInput = (element, session) => {
     if (session.getSnapshot().phase === 'finished') return
     editFromEnd = undefined
     discardedTail = null
-    composing = caretAtEnd()
+    composing = caretAtEnd() || selectedInCurrentWord()
     discardedComposition = !composing
   }
 
@@ -81,7 +88,9 @@ export const bindTypingInput: BindTypingInput = (element, session) => {
 
   function onInput(event: Event) {
     const input = event as InputEvent
-    const fromEnd = editFromEnd ?? caretAtEnd()
+    const nativeReplacement =
+      input.inputType === 'insertReplacementText' || input.isComposing
+    const fromEnd = editFromEnd ?? (caretAtEnd() || nativeReplacement)
     editFromEnd = undefined
     if (blockedInput.test(input.inputType) || isDiscardedInput(input)) {
       discardedTail = null
@@ -118,11 +127,16 @@ export const bindTypingInput: BindTypingInput = (element, session) => {
     }
     // Leave the IME in control of selection throughout an active composition.
     if (composing) return
-    const replacesCurrentSuffix =
-      input.inputType === 'insertReplacementText' &&
-      element.selectionEnd === element.value.length &&
-      element.selectionStart > element.value.lastIndexOf(' ')
-    editFromEnd = caretAtEnd() || replacesCurrentSuffix
+    const replacesSelection =
+      selectedInCurrentWord() &&
+      (input.isComposing ||
+        compositionInput.test(input.inputType) ||
+        [
+          'insertText',
+          'insertReplacementText',
+          'deleteContentBackward',
+        ].includes(input.inputType))
+    editFromEnd = caretAtEnd() || replacesSelection
     if (!editFromEnd && input.cancelable) {
       input.preventDefault()
       editFromEnd = undefined
