@@ -12,6 +12,23 @@ function resolvePreviewOptions(options?: MockTypePXOptions): MockTypePXOptions {
   const theme = params.get('theme') === 'dark' ? 'dark' : 'light'
   const language = params.get('lang') === 'en' ? 'en' : 'vi'
   const view = params.get('view')
+  const progress =
+    params.get('progress') === 'demo'
+      ? [
+          {
+            lessonId: 'intro-fj',
+            attempts: 2,
+            bestAccuracy: 97.5,
+            status: 'completed' as const,
+          },
+          {
+            lessonId: 'intro-alternate',
+            attempts: 1,
+            bestAccuracy: 88,
+            status: 'in-progress' as const,
+          },
+        ]
+      : undefined
 
   if (view === 'result') {
     const prevResult = createSampleResult(language, {
@@ -39,6 +56,7 @@ function resolvePreviewOptions(options?: MockTypePXOptions): MockTypePXOptions {
 
   return {
     settings: { theme, language },
+    progress,
   }
 }
 

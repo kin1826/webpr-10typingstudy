@@ -170,4 +170,3 @@ describe('TypePX U02 Result View, Chart, Error Breakdown and PB Comparison', () 
     expect(screen.getByTestId('test-timer').textContent).toBe('60')
   })
 })
-
