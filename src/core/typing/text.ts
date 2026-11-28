@@ -72,6 +72,10 @@ export function changedRange(before: string[], after: string[]) {
 }
 
 // A committed space seals the preceding text, including its mistakes.
+export function lockedWordPrefix(committed: string) {
+  return committed.slice(0, committed.lastIndexOf(' ') + 1)
+}
+
 export function preservesLockedWords(committed: string, next: string) {
-  return next.startsWith(committed.slice(0, committed.lastIndexOf(' ') + 1))
+  return next.startsWith(lockedWordPrefix(committed))
 }
