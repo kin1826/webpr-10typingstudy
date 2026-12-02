@@ -59,7 +59,7 @@ export interface MetricsSample {
 }
 export interface TypingResult {
   id: string
-  config: SessionConfig
+  config: SessionConfig | { mode: 'test'; language: Language; format: 'words' }
   language: Language
   endedAt: string
   elapsedMs: number
@@ -78,7 +78,7 @@ export interface TypingSession {
   focused: boolean
   remainingMs: number | null
   metrics: TypingMetrics
-  marks: ('pending' | 'correct' | 'incorrect' | 'extra')[]
+  marks: ('pending' | 'correct' | 'incorrect' | 'extra' | 'skipped')[]
   result: TypingResult | null
 }
 export interface SessionController {
@@ -92,6 +92,7 @@ export interface UserSettings {
   language: Language
   theme: 'light' | 'dark'
   sound: boolean
+  soundProfile: 'blue' | 'red'
   fontSize: 1 | 2 | 3 | 4 | 5
   lines: 1 | 2 | 3 | 4 | 5
   showInput: boolean
@@ -136,4 +137,5 @@ export interface GameResult {
 export type BindTypingInput = (
   element: HTMLTextAreaElement,
   session: SessionController,
+  studyLanguage?: Language,
 ) => () => void

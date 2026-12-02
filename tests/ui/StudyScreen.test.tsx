@@ -105,7 +105,7 @@ describe('TypePX U03 Study Catalog, Practice, Guide Modal, Virtual Keyboard and 
 
     // Type partway, open guide via "Hướng dẫn", close via Escape -> preserves progress & resumes typing
     typeIntoElement(input, 'f ')
-    expect(screen.getByTestId('study-live-stats').textContent).toContain('10%')
+    expect(screen.getByTestId('study-live-stats').textContent).toContain('12%')
 
     fireEvent.click(screen.getByRole('button', { name: 'Hướng dẫn' }))
     expect(screen.getByTestId('study-guide-modal')).toBeTruthy()
@@ -114,7 +114,7 @@ describe('TypePX U03 Study Catalog, Practice, Guide Modal, Virtual Keyboard and 
     expect(screen.queryByTestId('study-guide-modal')).toBeNull()
     expect(document.activeElement).toBe(input)
     expect(input.value).toBe('f ')
-    expect(screen.getByTestId('study-live-stats').textContent).toContain('10%')
+    expect(screen.getByTestId('study-live-stats').textContent).toContain('12%')
 
     // Continue typing seamlessly from exact spot
     typeIntoElement(input, 'f j')
@@ -296,7 +296,7 @@ describe('TypePX U03 Study Catalog, Practice, Guide Modal, Virtual Keyboard and 
     const input = screen.getByLabelText(
       'Vùng nhập bài luyện gõ 10 ngón',
     ) as HTMLTextAreaElement
-    typeIntoElement(input, 'ff jj ff jj ff jj')
+    typeIntoElement(input, 'ff jj ff jj ff jj ')
 
     expect(screen.getByTestId('study-result-view')).toBeTruthy()
     expect(saveSpy).toHaveBeenCalledTimes(1)

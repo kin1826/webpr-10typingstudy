@@ -215,6 +215,7 @@ export function StudyGuideModal({
                   {strings.studyGuideStep3Title}
                 </strong>
                 <p className="tp-guide-step-text">
+                  {strings.studyGuideConfirmGroups}{' '}
                   {strings.studyGuideStep3Prefix}
                 </p>
                 <code className="tp-guide-example" data-testid="guide-example">

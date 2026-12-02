@@ -65,7 +65,7 @@ it('commits Telex-style previews once and counts no physical s as an error', () 
     phase: 'running',
     committed: 'á',
     caret: 1,
-    metrics: { entered: 1, correct: 1, incorrect: 0, correctedErrors: 0 },
+    metrics: { entered: 0, correct: 0, incorrect: 0, correctedErrors: 0 },
   })
 })
 
@@ -87,9 +87,15 @@ it('accepts VNI-style DOM previews with backspace, a changed tone and cancellati
   input('á', { isComposing: true })
   compose('compositionend', 'á')
   expect(session.getSnapshot().metrics).toMatchObject({
-    entered: 1,
-    correct: 1,
+    entered: 0,
+    correct: 0,
     incorrect: 0,
+  })
+  input('á ', { data: ' ' })
+  expect(session.getSnapshot().metrics).toMatchObject({
+    entered: 2,
+    correct: 2,
+    accuracy: 100,
   })
 })
 
@@ -99,10 +105,16 @@ it('compares non-composition suffix rewrites and does not count unchanged glyphs
   input('á ba trường', { inputType: 'insertReplacementText', data: 'trường' })
   expect(session.getSnapshot()).toMatchObject({
     committed: 'á ba trường',
-    metrics: { entered: 13, incorrect: 0, correctedErrors: 2 },
+    metrics: { entered: 5, incorrect: 0, correctedErrors: 0 },
   })
   input('á ba trườn', { inputType: 'deleteContentBackward' })
-  expect(session.getSnapshot().metrics.entered).toBe(13)
+  expect(session.getSnapshot().metrics.entered).toBe(5)
+  input('á ba trường ', { data: 'g ' })
+  expect(session.getSnapshot().metrics).toMatchObject({
+    entered: 12,
+    correct: 12,
+    accuracy: 100,
+  })
 })
 
 it('drops an active composition on timeout and repairs the DOM', () => {
@@ -365,6 +377,6 @@ it('keeps the ViKey marker in the native buffer until the accented replacement a
   input('á ba quyể', { data: 'yể' })
   expect(session.getSnapshot()).toMatchObject({
     committed: 'á ba quyể',
-    metrics: { entered: before.metrics.entered + 1 },
+    metrics: { entered: before.metrics.entered },
   })
 })

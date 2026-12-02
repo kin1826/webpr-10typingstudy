@@ -7,6 +7,7 @@ const defaults: UserSettings = {
   language: 'vi',
   theme: 'light',
   sound: false,
+  soundProfile: 'blue',
   fontSize: 3,
   lines: 3,
   showInput: false,
@@ -22,6 +23,10 @@ function isTheme(value: unknown): value is UserSettings['theme'] {
 
 function isBoolean(value: unknown): value is boolean {
   return typeof value === 'boolean'
+}
+
+function isSoundProfile(value: unknown): value is UserSettings['soundProfile'] {
+  return value === 'blue' || value === 'red'
 }
 
 function isLevel(value: unknown): value is UserSettings['lines'] {
@@ -53,6 +58,9 @@ function readFields(
     language: field('language', isLanguage),
     theme: field('theme', isTheme),
     sound: field('sound', isBoolean),
+    soundProfile: Object.hasOwn(fields, 'soundProfile')
+      ? field('soundProfile', isSoundProfile)
+      : baseline.soundProfile,
     fontSize: field('fontSize', isLevel),
     lines: field('lines', isLevel),
     showInput: field('showInput', isBoolean),

@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react'
-import { Eye, EyeOff, Volume2, VolumeX, X } from 'lucide-react'
+import { Eye, EyeOff, X } from 'lucide-react'
+import { SelectionIndicator } from '../../components/SelectionIndicator'
+import { playKeystrokeSound } from '../test/typingSound'
 import type { UserSettings } from '../../contracts'
 import { getUIStrings } from './strings'
 
@@ -68,44 +70,47 @@ export function SettingsPanel({
           </button>
         </div>
 
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex flex-col gap-0.5">
-            <span
-              className="text-sm font-medium"
-              style={{ color: 'var(--text-secondary-strong)' }}
-            >
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-3">
+            <span className="tp-settings-field-label">
               {strings.settingSound}
             </span>
-            <span
-              className="text-xs"
-              style={{ color: 'var(--text-secondary)' }}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={settings.sound}
+              aria-label={strings.settingSound}
+              onClick={() => {
+                if (!settings.sound)
+                  void playKeystrokeSound(settings.soundProfile)
+                onUpdate({ sound: !settings.sound })
+              }}
+              className="tp-segmented tp-sound-switch"
             >
-              {strings.settingSoundHint}
-            </span>
+              <SelectionIndicator index={settings.sound ? 1 : 0} />
+              <span aria-hidden="true">{strings.off}</span>
+              <span aria-hidden="true">{strings.on}</span>
+            </button>
           </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={settings.sound}
-            aria-label={strings.settingSound}
-            onClick={() => onUpdate({ sound: !settings.sound })}
-            className="inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 text-xs font-semibold cursor-pointer"
-            style={{
-              borderRadius: 'var(--radius-button)',
-              border: '1px solid var(--border)',
-              backgroundColor: settings.sound ? 'var(--accent)' : 'var(--bg)',
-              color: settings.sound
-                ? 'var(--accent-contrast)'
-                : 'var(--text-primary)',
-            }}
-          >
-            {settings.sound ? (
-              <Volume2 size={14} aria-hidden="true" />
-            ) : (
-              <VolumeX size={14} aria-hidden="true" />
-            )}
-            <span>{settings.sound ? strings.on : strings.off}</span>
-          </button>
+
+          <label className="flex items-center justify-between gap-3">
+            <span className="tp-settings-field-label">
+              {strings.settingSoundProfile}
+            </span>
+            <select
+              className="tp-settings-select"
+              value={settings.soundProfile}
+              onChange={(event) => {
+                const soundProfile =
+                  event.target.value === 'red' ? 'red' : 'blue'
+                if (settings.sound) void playKeystrokeSound(soundProfile)
+                onUpdate({ soundProfile })
+              }}
+            >
+              <option value="blue">{strings.soundProfileNames[0]}</option>
+              <option value="red">{strings.soundProfileNames[1]}</option>
+            </select>
+          </label>
         </div>
 
         <div className="flex flex-col gap-1.5">

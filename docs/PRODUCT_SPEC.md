@@ -90,11 +90,10 @@ Không đặt các tùy chọn ít sử dụng trực tiếp trên giao diện c
 
 ## 3.2. Quy tắc kiểm tra
 
-- Thời gian kiểm tra cố định là 60 giây.
-- Không cung cấp chức năng thay đổi thời lượng trong V1.
+- Test kéo dài 60 giây và tự nạp thêm nội dung khi gõ.
 - Đồng hồ bắt đầu chạy khi người dùng thực hiện lần nhập hợp lệ đầu tiên.
 - Không tính thời gian khi người dùng chưa bắt đầu gõ.
-- Tự động kết thúc bài kiểm tra khi hết thời gian.
+- Test 60 giây tự kết thúc khi hết giờ. Cụm đang nhập chỉ tính điểm nếu đã chốt trước khi hết giờ.
 - Không cho phép tiếp tục thay đổi kết quả sau khi bài kiểm tra kết thúc.
 - Có thể làm lại bài kiểm tra bất kỳ lúc nào.
 - Mỗi lần làm lại tạo một chuỗi nội dung mới.
@@ -158,7 +157,7 @@ Có caret thể hiện vị trí gõ hiện tại.
 
 Caret di chuyển mượt, không gây mất tập trung.
 
-Có thể sửa lỗi bằng Backspace.
+Có thể sửa lỗi bằng Backspace trước khi nhấn Space. Điểm chỉ xét nội dung khi chốt cụm.
 
 Cần xử lý chính xác Space, Backspace, Shift và các phím chức năng liên quan.
 

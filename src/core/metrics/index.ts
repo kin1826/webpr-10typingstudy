@@ -15,6 +15,7 @@ interface Bucket {
 
 export function createTypingMetrics() {
   let entered = 0
+  let skipped = 0
   let errors = 0
   let correctedErrors = 0
   const buckets = new Map<number, Bucket>()
@@ -54,13 +55,16 @@ export function createTypingMetrics() {
       correct: number,
       mistakes: readonly string[],
       corrected: number,
+      omissions: readonly string[] = [],
     ) {
       correctedErrors += corrected
       const newEntries = correct + mistakes.length
-      if (newEntries === 0) return
+      if (newEntries === 0 && omissions.length === 0) return
       entered += newEntries
-      errors += mistakes.length
-      for (const character of mistakes) {
+      skipped += omissions.length
+      const newErrors = mistakes.length + omissions.length
+      errors += newErrors
+      for (const character of [...mistakes, ...omissions]) {
         errorsByCharacter[character] = (errorsByCharacter[character] ?? 0) + 1
       }
       const index = Math.floor(elapsedMs / secondMs)
@@ -68,7 +72,7 @@ export function createTypingMetrics() {
       buckets.set(index, bucket)
       bucket.entered += newEntries
       bucket.correct += correct
-      bucket.errors += mistakes.length
+      bucket.errors += newErrors
     },
     summarize(
       elapsedMs: number,
@@ -78,6 +82,7 @@ export function createTypingMetrics() {
       const minutes = elapsedMs / minuteMs
       const seconds = elapsedMs / secondMs
       const cpm = minutes > 0 ? correct / minutes : 0
+      const attempts = entered + skipped
       return {
         correct,
         incorrect,
@@ -85,14 +90,14 @@ export function createTypingMetrics() {
         wpm: cpm / charactersPerWord,
         rawWpm: minutes > 0 ? entered / (charactersPerWord * minutes) : 0,
         cpm,
-        accuracy: entered > 0 ? (100 * (entered - errors)) / entered : 0,
+        accuracy: attempts > 0 ? (100 * (attempts - errors)) / attempts : 0,
         consistency: consistency(
           buckets,
           Math.floor(seconds),
           includeEndingWindow && Number.isInteger(seconds),
         ),
         entered,
-        skipped: 0,
+        skipped,
         correctedErrors,
       }
     },

@@ -1,3 +1,14 @@
+import blueSwitch from '../../assets/sounds/mx-blue.wav'
+import redSwitch from '../../assets/sounds/mx-red.wav'
+import type { UserSettings } from '../../contracts'
+
+type SoundProfile = UserSettings['soundProfile']
+
+const sampleUrls: Record<SoundProfile, string> = {
+  blue: blueSwitch,
+  red: redSwitch,
+}
+const samples = new Map<SoundProfile, Promise<AudioBuffer>>()
 let sharedAudioContext: AudioContext | null = null
 
 function getAudioContext(): AudioContext | null {
@@ -9,35 +20,42 @@ function getAudioContext(): AudioContext | null {
   if (!Ctor) return null
   if (!sharedAudioContext || sharedAudioContext.state === 'closed') {
     sharedAudioContext = new Ctor()
+    samples.clear()
   }
   return sharedAudioContext
 }
 
-export function playKeystrokeSound(isError = false): boolean {
+function loadSample(context: AudioContext, profile: SoundProfile) {
+  const cached = samples.get(profile)
+  if (cached) return cached
+
+  const sample = fetch(sampleUrls[profile])
+    .then((response) => {
+      if (!response.ok) throw new Error('Key sound sample could not be loaded')
+      return response.arrayBuffer()
+    })
+    .then((data) => context.decodeAudioData(data))
+    .catch((error: unknown) => {
+      samples.delete(profile)
+      throw error
+    })
+  samples.set(profile, sample)
+  return sample
+}
+
+export async function playKeystrokeSound(profile: SoundProfile): Promise<void> {
   try {
-    const ctx = getAudioContext()
-    if (!ctx) return false
-    if (ctx.state === 'suspended') {
-      void ctx.resume()
-    }
-    const now = ctx.currentTime
-    const osc = ctx.createOscillator()
-    const gain = ctx.createGain()
-
-    osc.type = isError ? 'triangle' : 'sine'
-    osc.frequency.setValueAtTime(isError ? 260 : 540, now)
-    osc.frequency.exponentialRampToValueAtTime(isError ? 150 : 240, now + 0.018)
-
-    gain.gain.setValueAtTime(isError ? 0.055 : 0.045, now)
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.022)
-
-    osc.connect(gain)
-    gain.connect(ctx.destination)
-
-    osc.start(now)
-    osc.stop(now + 0.024)
-    return true
+    const context = getAudioContext()
+    if (!context) return
+    // Resume within the button or typing gesture, before loading the clip.
+    const resume = context.state !== 'running' ? context.resume() : undefined
+    const [buffer] = await Promise.all([loadSample(context, profile), resume])
+    if (context.state !== 'running') return
+    const source = context.createBufferSource()
+    source.buffer = buffer
+    source.connect(context.destination)
+    source.start()
   } catch {
-    return false
+    // Audio availability does not affect typing.
   }
 }

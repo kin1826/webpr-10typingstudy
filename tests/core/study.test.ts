@@ -2,6 +2,7 @@ import { expect, it, vi } from 'vitest'
 import type {} from 'vitest/jsdom'
 import type { LessonChapter, TypingResult } from '../../src/contracts'
 import { indexLessons } from '../../src/core/lessons'
+import { createStudySession } from '../../src/core/typing'
 import { createTypePX } from '../../src/services/createTypePX'
 import { bindTypingInput } from '../../src/services/input'
 import { progressKey } from '../../src/services/progress'
@@ -68,7 +69,7 @@ it('preserves the three pilot lessons and maps the ANSI QWERTY practice keys', (
       mode: 'study',
       lessonId: lesson.id,
     })
-    expect(session.getSnapshot().target).toBe(lesson.stages.join(' '))
+    expect(session.getSnapshot().target).toBe(lesson.stages.join(' ') + ' ')
     expect(lesson.keys.every((code) => keys.has(code))).toBe(true)
     const labels = lesson.keys.map((code) => keys.get(code)!.label)
     expect(
@@ -108,13 +109,12 @@ it('validates lesson references and canonical stages', () => {
   )
 })
 
-it('shares the textarea adapter and metrics, keeps a finite target and finishes after the last position', () => {
+it('shares the textarea adapter and metrics, keeps a finite target and finishes after the last Space', () => {
   const { service, setTime, scheduled, runTimers } = studyService()
   const session = service.createSession({ mode: 'study', lessonId: 'home-fj' })
   const initial = session.getSnapshot()
   expect(initial).toMatchObject({
     phase: 'ready',
-    target: 'ffff jjjj ffjj ffjj',
     remainingMs: null,
     caret: 0,
     result: null,
@@ -154,9 +154,11 @@ it('shares the textarea adapter and metrics, keeps a finite target and finishes 
     committed: 'ffff ',
     preview: initial.target,
   })
-  // Final mistake counts as an attempt. Any characters after the lesson are ignored.
-  const committed = initial.target.slice(0, -1) + 'x'
-  type(committed + ' more')
+  const withoutSpace = initial.target.slice(0, -2) + 'x'
+  type(withoutSpace)
+  expect(session.getSnapshot().phase).toBe('running')
+  const committed = withoutSpace + ' '
+  type(committed + 'more')
   expect(input.value).toBe(committed)
   const done = session.getSnapshot()
   expect(done).toMatchObject({
@@ -171,7 +173,13 @@ it('shares the textarea adapter and metrics, keeps a finite target and finishes 
       language: 'en',
       elapsedMs: 120_000,
       config: { mode: 'study', lessonId: 'home-fj' },
-      metrics: { correct: 18, incorrect: 1, entered: 19, extra: 0, wpm: 1.8 },
+      metrics: {
+        correct: 499,
+        incorrect: 1,
+        entered: 500,
+        extra: 0,
+        wpm: 49.9,
+      },
       errorsByCharacter: { x: 1 },
     },
   })
@@ -213,7 +221,7 @@ it('persists opening any lesson, records exact 95% once and retains the best on 
   const session = service.createSession({ mode: 'study', lessonId: 'home-fj' })
   const target = session.getSnapshot().target
   const commit = (value: string) => session.dispatch({ type: 'commit', value })
-  commit('x' + target.slice(1))
+  commit(target.replace(/f/gu, 'x'))
   const below = session.getSnapshot().result!
   expect(below.metrics.accuracy).toBeLessThan(95)
   service.saveProgress(below)
@@ -226,7 +234,12 @@ it('persists opening any lesson, records exact 95% once and retains the best on 
 
   session.reset()
   setTime(500)
-  commit('ffffx' + target.slice(4))
+  let mistakesLeft = target.length / 20
+  commit(
+    target.replace(/\S/gu, (character) =>
+      mistakesLeft-- > 0 ? 'x' : character,
+    ),
+  )
   const passed = session.getSnapshot().result!
   expect(passed.language).toBe('en')
   expect(passed.metrics.accuracy).toBe(95)
@@ -234,7 +247,7 @@ it('persists opening any lesson, records exact 95% once and retains the best on 
   const reloaded = reload()
   reloaded.saveProgress(passed)
   session.reset()
-  commit('x' + target.slice(1))
+  commit(target.replace(/f/gu, 'x'))
   service.saveProgress(session.getSnapshot().result!)
   expect(reload().getProgress()).toEqual([
     {
@@ -319,7 +332,63 @@ it('includes the final partial window in a short Study result', () => {
   setTime(500)
   session.dispatch({ type: 'commit', value: target })
   expect(session.getSnapshot().result?.samples).toEqual([
-    { elapsedMs: 500, wpm: 456, rawWpm: 456, errors: 0 },
+    { elapsedMs: 500, wpm: 12000, rawWpm: 12000, errors: 0 },
   ])
+  session.dispose()
+})
+
+it('scores only the Vietnamese text sealed by Space', () => {
+  const { clock, setTime } = fakeClock()
+  const session = createStudySession(
+    {
+      id: 'study-sealed-score',
+      chapterId: 'home',
+      title: 'Thuyền',
+      instruction: 'Nhấn Space để chốt cụm.',
+      language: 'vi',
+      keys: ['Space'],
+      stages: ['thuyền thuyền'],
+    },
+    clock,
+  )
+  const commit = (value: string) => session.dispatch({ type: 'commit', value })
+
+  commit('thuỳn')
+  expect(session.getSnapshot().marks).toContain('incorrect')
+  expect(session.getSnapshot().metrics).toMatchObject({
+    entered: 0,
+    incorrect: 0,
+    skipped: 0,
+  })
+  setTime(1_000)
+  commit('thuyền ')
+  expect(session.getSnapshot().metrics).toMatchObject({
+    entered: 7,
+    accuracy: 100,
+    incorrect: 0,
+    skipped: 0,
+    correctedErrors: 0,
+  })
+
+  commit('thuyền thuỳn')
+  expect(session.getSnapshot().metrics.accuracy).toBe(100)
+  expect(session.getSnapshot().result).toBeNull()
+  setTime(2_000)
+  commit('thuyền thuỳn ')
+  expect(session.getSnapshot().result).toMatchObject({
+    metrics: {
+      entered: 13,
+      correct: 11,
+      incorrect: 2,
+      skipped: 1,
+      accuracy: (100 * 11) / 14,
+    },
+    errorsByCharacter: { ỳ: 1, n: 2 },
+  })
+  expect(
+    session
+      .getSnapshot()
+      .result?.samples.reduce((total, sample) => total + sample.errors, 0),
+  ).toBe(3)
   session.dispose()
 })

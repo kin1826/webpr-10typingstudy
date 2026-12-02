@@ -40,7 +40,8 @@ it('validates all 14 groups and completes every lesson through the shared Study 
         lessonId: lesson.id,
       })
       const { target } = session.getSnapshot()
-      expect(target, lesson.id).toBe(lesson.stages.join(' '))
+      expect(target, lesson.id).toBe(lesson.stages.join(' ') + ' ')
+      expect(target.trim().split(' '), lesson.id).toHaveLength(100)
       expect(lesson.title.trim(), lesson.id).not.toBe('')
       expect(lesson.instruction.trim(), lesson.id).not.toBe('')
       expect(target, lesson.id).toBe(target.normalize('NFC'))
@@ -53,7 +54,7 @@ it('validates all 14 groups and completes every lesson through the shared Study 
       const characters = graphemes(target).filter((char) => char !== ' ')
       if (lesson.language === 'vi') {
         expect(target, lesson.id).toMatch(/[^\p{ASCII}]/u)
-        expect(target, lesson.id).toMatch(/[.!?]$/u)
+        expect(target, lesson.id).toMatch(/[.!?] $/u)
         // Base letters and ASCII punctuation have keys. Accented targets are
         // produced by the IME and do not need synthetic KeyboardEvent codes.
         const base = target
@@ -79,6 +80,8 @@ it('validates all 14 groups and completes every lesson through the shared Study 
           lesson.stages.slice(0, index + 1).join(' '),
         )
       }
+      expect(session.getSnapshot().phase, lesson.id).toBe('running')
+      session.dispatch({ type: 'commit', value: target })
       const { result, phase, remainingMs } = session.getSnapshot()
       expect(phase, lesson.id).toBe('finished')
       expect(remainingMs).toBeNull()
@@ -147,15 +150,15 @@ it('commits Vietnamese NFC from composition and leaves room for the last tone be
   expect(session.getSnapshot()).toMatchObject({
     phase: 'running',
     committed: 'quyển',
-    metrics: { correct: 5 },
+    metrics: { correct: 0 },
   })
 
-  type(target.slice(0, -1).replace(/cửa$/u, 'cua'))
+  type(target.trimEnd().slice(0, -1).replace(/cửa$/u, 'cua'))
   expect(session.getSnapshot()).toMatchObject({
     phase: 'running',
     result: null,
   })
-  type(target.slice(0, -1).normalize('NFD'))
+  type(target.trimEnd().normalize('NFD'))
   expect(session.getSnapshot()).toMatchObject({
     phase: 'running',
     result: null,

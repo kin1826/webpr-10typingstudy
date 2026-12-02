@@ -24,6 +24,7 @@ import {
   resolveExpectedKey,
 } from '../../components/keyboard'
 import type {
+  BindTypingInput,
   KeyboardMapping,
   Lesson,
   LessonProgress,
@@ -98,10 +99,7 @@ export function StudyPracticeView({
   nextLesson: Lesson | null
   keyboard: readonly KeyboardMapping[]
   progress: LessonProgress | undefined
-  bindTypingInput: (
-    element: HTMLTextAreaElement,
-    session: SessionController,
-  ) => () => void
+  bindTypingInput: BindTypingInput
   onNavigateLesson: (lessonId: string) => void
   onBackToCatalog: () => void
   onProgressUpdated: () => void
@@ -139,8 +137,6 @@ export function StudyPracticeView({
     id: string
     committed: string
     preview: string | null
-    incorrect: number
-    extra: number
   } | null>(null)
 
   useLayoutEffect(() => {
@@ -183,13 +179,19 @@ export function StudyPracticeView({
   useEffect(() => {
     const element = textareaRef.current
     if (!controller || !element || isFinished) return
-    const unbind = bindTypingInput(element, controller)
+    const unbind = bindTypingInput(element, controller, lesson.language)
     if (focusPendingRef.current) {
       focusPendingRef.current = false
       element.focus()
     }
     return unbind
-  }, [controller, bindTypingInput, settings.showInput, isFinished])
+  }, [
+    controller,
+    bindTypingInput,
+    settings.showInput,
+    isFinished,
+    lesson.language,
+  ])
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -222,8 +224,6 @@ export function StudyPracticeView({
       id: session.id,
       committed: session.committed,
       preview: session.preview,
-      incorrect: session.metrics.incorrect,
-      extra: session.metrics.extra,
     }
     lastFeedbackRef.current = current
 
@@ -235,18 +235,14 @@ export function StudyPracticeView({
       session.preview !== prev.preview && session.preview !== null
     if (!committedChanged && !previewChanged) return
 
-    const isError =
-      session.metrics.incorrect > prev.incorrect ||
-      session.metrics.extra > prev.extra
-    playKeystrokeSound(isError)
+    playKeystrokeSound(settings.soundProfile)
   }, [
     session.id,
     session.phase,
     session.committed,
     session.preview,
-    session.metrics.incorrect,
-    session.metrics.extra,
     settings.sound,
+    settings.soundProfile,
   ])
 
   const finishedResult = isFinished ? session.result : null
@@ -280,12 +276,11 @@ export function StudyPracticeView({
     return map
   }, [keyboard, strings.charSpaceLabel])
 
-  const totalChars = Math.max(1, session.marks.length)
-  const completedCount = session.marks.filter((m) => m !== 'pending').length
-  const progressPercent = isFinished
-    ? 100
-    : Math.min(100, Math.round((completedCount / totalChars) * 100))
-  const errorTotal = session.metrics.incorrect + session.metrics.extra
+  const totalGroups = Math.max(1, session.target.trim().split(' ').length)
+  const completedGroups = session.committed.split(' ').length - 1
+  const progressPercent = Math.floor((completedGroups * 100) / totalGroups)
+  const errorTotal =
+    session.metrics.incorrect + session.metrics.extra + session.metrics.skipped
   const studyLines = Math.min(settings.lines, 2) as UserSettings['lines']
 
   const clearWrongSoon = () => {
@@ -648,7 +643,8 @@ export function StudyPracticeView({
               </span>
               <span className="tp-metric-cell-value">
                 {finishedResult.metrics.incorrect +
-                  finishedResult.metrics.extra}
+                  finishedResult.metrics.extra +
+                  finishedResult.metrics.skipped}
               </span>
             </div>
             <div className="tp-metric-cell">

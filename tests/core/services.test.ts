@@ -61,12 +61,18 @@ it('loads settings after reload, validates fields and merges independent changes
     language: 'vi',
     theme: 'light',
     sound: false,
+    soundProfile: 'blue',
     fontSize: 3,
     lines: 3,
     showInput: false,
   })
   service.updateSettings({ language: 'en', theme: 'dark', fontSize: 5 })
-  other.updateSettings({ lines: 1, showInput: true, sound: true })
+  other.updateSettings({
+    lines: 1,
+    showInput: true,
+    sound: true,
+    soundProfile: 'red',
+  })
   other.updateSettings({
     lines: 6,
     language: 'fr',
@@ -79,12 +85,43 @@ it('loads settings after reload, validates fields and merges independent changes
     lines: 1,
     showInput: true,
     sound: true,
+    soundProfile: 'red',
   })
   expect(JSON.parse(localStorage.getItem(settingsKey)!)).toEqual({
     schemaVersion: 1,
     data: reloaded.getSettings(),
   })
   expect(reloaded.getStorageIssue()).toBeNull()
+})
+
+it('defaults legacy settings without a sound profile to Blue', () => {
+  store(settingsKey, {
+    language: 'en',
+    theme: 'dark',
+    sound: true,
+    fontSize: 3,
+    lines: 3,
+    showInput: false,
+  })
+  const service = createTypePX()
+  expect(service.getSettings()).toMatchObject({
+    language: 'en',
+    sound: true,
+    soundProfile: 'blue',
+  })
+  expect(service.getStorageIssue()).toBeNull()
+})
+
+it('keeps existing 100-word Test results after returning to timed sessions', () => {
+  const previous: TypingResult = {
+    ...makeResult('word-mode'),
+    config: { mode: 'test', language: 'vi', format: 'words' },
+    elapsedMs: 27_000.5,
+  }
+  store(historyKey, [previous])
+  const service = createTypePX()
+  expect(service.getHistory('vi')).toEqual([previous])
+  expect(service.getStorageIssue()).toBeNull()
 })
 
 it('stores a finished Test via the factory, saves the ID once and restores samples on reload', () => {
@@ -106,13 +143,14 @@ it('stores a finished Test via the factory, saves the ID once and restores sampl
     if (result) service.saveResult(result)
   })
   textarea.focus()
-  textarea.value = session.getSnapshot().target.slice(0, 1)
+  const firstWord = session.getSnapshot().target.split(' ')[0]
+  textarea.value = firstWord + ' '
   textarea.dispatchEvent(new InputEvent('input', { inputType: 'insertText' }))
   textarea.blur()
   setTime(60_000)
   runTimers()
   const result = session.getSnapshot().result!
-  expect(result.metrics.correct).toBe(1)
+  expect(result.metrics.correct).toBe(firstWord.length + 1)
   service.saveResult(result)
   service.saveResult({
     ...result,

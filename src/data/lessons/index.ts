@@ -1,7 +1,7 @@
 import type { LessonChapter } from '../../contracts'
 import { curriculum } from './curriculum'
 
-export const chapters: readonly LessonChapter[] = [
+const lessonTemplates: readonly LessonChapter[] = [
   {
     id: 'home',
     title: 'Làm quen với bàn phím',
@@ -40,3 +40,28 @@ export const chapters: readonly LessonChapter[] = [
   },
   ...curriculum,
 ]
+
+const turnsPerLesson = 100
+
+export const chapters: readonly LessonChapter[] = lessonTemplates.map(
+  (chapter) => ({
+    ...chapter,
+    lessons: chapter.lessons.map((lesson) => {
+      const groups = lesson.stages.join(' ').split(' ')
+      const remaining = turnsPerLesson - groups.length
+      if (remaining <= 0) return lesson
+
+      const repetitions = Array.from(
+        { length: Math.floor(remaining / groups.length) },
+        () => groups,
+      )
+      const tailLength = remaining % groups.length
+      // End on the original last group so prose lessons retain their final punctuation.
+      const tail = tailLength ? groups.slice(-tailLength) : []
+      return {
+        ...lesson,
+        stages: [...lesson.stages, [...repetitions.flat(), ...tail].join(' ')],
+      }
+    }),
+  }),
+)

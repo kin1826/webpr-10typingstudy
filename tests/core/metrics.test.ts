@@ -18,7 +18,7 @@ function setup(bank: WordBank = viFixture.bank) {
   return { ...time, session, commit }
 }
 
-it('matches the 255-entry contract fixture and finalizes once after a delayed tick', () => {
+it('scores only sealed groups and finalizes once after a delayed tick', () => {
   const { session, commit, setTime, runTimers } = setup(enBank)
   const finished = vi.fn()
   session.subscribe(() => {
@@ -38,22 +38,22 @@ it('matches the 255-entry contract fixture and finalizes once after a delayed ti
   const result = session.getSnapshot().result!
   expect(result.elapsedMs).toBe(60_000)
   expect(result.metrics).toMatchObject({
-    wpm: 50,
-    rawWpm: 51,
-    cpm: 250,
-    entered: 255,
-    correct: 250,
+    wpm: 48,
+    rawWpm: 48,
+    cpm: 240,
+    entered: 240,
+    correct: 240,
     incorrect: 0,
     extra: 0,
     skipped: 0,
-    correctedErrors: 5,
+    correctedErrors: 0,
   })
-  expect(result.metrics.accuracy).toBeCloseTo((100 * 250) / 255, 10)
-  expect(result.errorsByCharacter).toEqual({ x: 5 })
+  expect(result.metrics.accuracy).toBe(100)
+  expect(result.errorsByCharacter).toEqual({})
   expect(result.samples).toHaveLength(60)
   expect(result.samples.slice(0, 3)).toEqual([
-    { elapsedMs: 1_000, wpm: 0, rawWpm: 60, errors: 5 },
-    { elapsedMs: 2_000, wpm: 3000, rawWpm: 3000, errors: 0 },
+    { elapsedMs: 1_000, wpm: 0, rawWpm: 0, errors: 0 },
+    { elapsedMs: 2_000, wpm: 2880, rawWpm: 2880, errors: 0 },
     { elapsedMs: 3_000, wpm: 0, rawWpm: 0, errors: 0 },
   ])
   expect(result.samples.at(-1)).toEqual({
@@ -69,37 +69,37 @@ it('matches the 255-entry contract fixture and finalizes once after a delayed ti
   expect(finished).toHaveBeenCalledExactlyOnceWith(result)
 })
 
-it('calculates population consistency including quiet seconds and edits just before expiry', () => {
-  const { session, commit, setTime } = setup(enBank)
-  const target = session.getSnapshot().target
-  let offset = 0
-  for (let second = 0; second < 60; second += 1) {
-    setTime(second === 59 ? 60_998 : second * 1_000 + 999)
-    offset += second < 30 ? 2 : 1
-    commit(target.slice(0, offset))
+it('calculates population consistency from sealed groups, including quiet seconds', () => {
+  const { session, commit, setTime, runTimers } = setup({
+    language: 'en',
+    entries: ['a', 'b'],
+  })
+  for (let second = 0; second < 30; second += 1) {
+    setTime(second * 1_000)
+    commit(session.getSnapshot().target.slice(0, second * 2 + 2))
   }
-  setTime(60_999)
-  commit(target.slice(0, offset + 1))
+  setTime(60_000)
+  runTimers()
   const { samples, metrics } = session.getSnapshot().result!
   expect(samples.map((sample) => sample.rawWpm)).toEqual([
     ...Array<number>(30).fill(24),
-    ...Array<number>(30).fill(12),
+    ...Array<number>(30).fill(0),
   ])
-  expect(metrics.consistency).toBeCloseTo(100 * (1 - 0.5 / 1.5), 10)
-  expect(metrics.entered).toBe(90)
+  expect(metrics.consistency).toBe(0)
+  expect(metrics.entered).toBe(60)
 
   session.reset()
   const text = session.getSnapshot().target
-  commit(text.slice(0, 1))
-  setTime(62_999)
   commit(text.slice(0, 2))
-  setTime(120_999)
-  commit(text.slice(0, 3))
+  setTime(62_000)
+  commit(text.slice(0, 4))
+  setTime(120_000)
+  commit(text.slice(0, 6))
   const resetResult = session.getSnapshot().result!
   expect(
     resetResult.samples.slice(0, 4).map((sample) => sample.rawWpm),
-  ).toEqual([12, 0, 12, 0])
-  expect(resetResult.metrics).toMatchObject({ entered: 2, consistency: 0 })
+  ).toEqual([24, 0, 24, 0])
+  expect(resetResult.metrics).toMatchObject({ entered: 4, consistency: 0 })
 })
 
 it('scores NFC commits once, excludes IME previews and preserves locked mistakes', () => {
@@ -117,38 +117,40 @@ it('scores NFC commits once, excludes IME previews and preserves locked mistakes
   setTime(2_000)
   commit('áx z')
   commit('áx ')
-  commit('áx ba')
+  commit('áx ba ')
   setTime(60_000)
   runTimers()
   expect(session.getSnapshot().result).toMatchObject({
     metrics: {
       entered: 6,
-      correct: 4,
+      correct: 5,
       incorrect: 0,
       extra: 1,
-      correctedErrors: 1,
+      correctedErrors: 0,
     },
-    errorsByCharacter: { x: 1, z: 1 },
+    errorsByCharacter: { x: 1 },
   })
   expect(session.getSnapshot().result?.samples.slice(0, 3)).toEqual([
     { elapsedMs: 1_000, wpm: 24, rawWpm: 36, errors: 1 },
     { elapsedMs: 2_000, wpm: 0, rawWpm: 0, errors: 0 },
-    { elapsedMs: 3_000, wpm: 24, rawWpm: 36, errors: 1 },
+    { elapsedMs: 3_000, wpm: 36, rawWpm: 36, errors: 0 },
   ])
 })
 
-it('counts only the changed graphemes inside a multi-vowel replacement', () => {
+it('ignores a multi-vowel replacement until the group is sealed', () => {
   const { session: editing, commit: type } = setup({
     language: 'vi',
     entries: ['công nghệ', 'bờnờ'],
   })
   type('bono')
   type('bờnờ')
+  expect(editing.getSnapshot().metrics.entered).toBe(0)
+  type('bờnờ ')
   expect(editing.getSnapshot().metrics).toMatchObject({
-    correct: 4,
-    entered: 6,
+    correct: 5,
+    entered: 5,
     incorrect: 0,
-    correctedErrors: 2,
+    correctedErrors: 0,
   })
 })
 

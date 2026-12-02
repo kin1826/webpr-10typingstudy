@@ -1,6 +1,7 @@
 import {
   compareText,
   graphemes,
+  lockedWordPrefix,
   preservesLockedWords,
 } from '../../src/core/typing/text'
 import type {
@@ -76,7 +77,7 @@ export function createMockTypePX(options: MockTypePXOptions = {}): TypePX {
   }
 
   function createStudySnapshot(lesson: Lesson, id: string): TypingSession {
-    const target = lesson.stages.join(' ').normalize('NFC')
+    const target = (lesson.stages.join(' ') + ' ').normalize('NFC')
     return {
       id,
       phase: 'ready',
@@ -149,10 +150,7 @@ export function createMockTypePX(options: MockTypePXOptions = {}): TypePX {
           options.initialSession.config.lessonId === config.lessonId)
         ? options.initialSession
         : studyLesson
-          ? createStudySnapshot(
-              studyLesson,
-              `mock-study-${++sessionCounter}`,
-            )
+          ? createStudySnapshot(studyLesson, `mock-study-${++sessionCounter}`)
           : {
               ...createReadySessionSnapshot(
                 language,
@@ -183,20 +181,17 @@ export function createMockTypePX(options: MockTypePXOptions = {}): TypePX {
       const wpm = minutes > 0 ? snapshot.metrics.correct / (5 * minutes) : 0
       const rawWpm = minutes > 0 ? snapshot.metrics.entered / (5 * minutes) : 0
       const cpm = minutes > 0 ? snapshot.metrics.correct / minutes : 0
-      const accuracy =
-        snapshot.metrics.entered === 0
+      const accuracy = isStudy
+        ? snapshot.metrics.accuracy
+        : snapshot.metrics.entered === 0
           ? 0
           : Math.max(
-            0,
-            (100 * (snapshot.metrics.entered - errorCount)) /
-            snapshot.metrics.entered,
-          )
+              0,
+              (100 * (snapshot.metrics.entered - errorCount)) /
+                snapshot.metrics.entered,
+            )
       const consistency =
-        samples.length > 0
-          ? 90
-          : snapshot.metrics.entered > 0
-            ? 88
-            : 0
+        samples.length > 0 ? 90 : snapshot.metrics.entered > 0 ? 88 : 0
       const metrics = {
         ...snapshot.metrics,
         wpm,
@@ -302,8 +297,14 @@ export function createMockTypePX(options: MockTypePXOptions = {}): TypePX {
         const input = graphemes(normalized).filter(
           (ch) => ch === ' ' || !/\s/u.test(ch),
         )
-        const { accepted, marks, word, position, correct, incorrect, extra } =
-          compareText(input, targetWords, () => { })
+        const comparison = compareText(
+          input,
+          targetWords,
+          isStudy ? undefined : () => {},
+        )
+        const { accepted, marks, word, position } = comparison
+        const caret = marks.length
+        const inputMarks = marks.filter((mark) => mark !== 'skipped')
         const nextCommitted = accepted.join('')
         if (nextCommitted === snapshot.committed && snapshot.preview === null) {
           return
@@ -316,11 +317,22 @@ export function createMockTypePX(options: MockTypePXOptions = {}): TypePX {
             .reduce((sum, next) => sum + 1 + next.length, 0)
         for (let i = 0; i < pending; i += 1) marks.push('pending')
 
-        const prevLen = graphemes(snapshot.committed).length
-        const deltaEntered = Math.max(0, accepted.length - prevLen)
+        const score = compareText(
+          graphemes(lockedWordPrefix(nextCommitted)),
+          targetWords,
+          isStudy ? undefined : () => {},
+        )
+        const { correct, incorrect, extra, skipped } = score
+        const previous = lockedWordPrefix(snapshot.committed)
+        const prevLen = graphemes(previous).length
+        const deltaEntered = Math.max(0, score.accepted.length - prevLen)
         const entered = snapshot.metrics.entered + deltaEntered
-        for (let i = prevLen; i < accepted.length; i += 1) {
-          if (marks[i] === 'incorrect' || marks[i] === 'extra') {
+        for (const missing of skipped.slice(snapshot.metrics.skipped)) {
+          errorCount += 1
+          errorsByCharacter[missing] = (errorsByCharacter[missing] ?? 0) + 1
+        }
+        for (let i = prevLen; i < score.accepted.length; i += 1) {
+          if (inputMarks[i] === 'incorrect' || inputMarks[i] === 'extra') {
             errorCount += 1
             const ch = accepted[i]
             errorsByCharacter[ch] = (errorsByCharacter[ch] ?? 0) + 1
@@ -341,11 +353,13 @@ export function createMockTypePX(options: MockTypePXOptions = {}): TypePX {
           phase: accepted.length > 0 ? 'running' : snapshot.phase,
           committed: nextCommitted,
           preview: null,
-          caret: accepted.length,
+          caret,
           marks,
           metrics: {
             ...snapshot.metrics,
-            wpm: isStudy ? correct / (5 * elapsedMinutes) : snapshot.metrics.wpm,
+            wpm: isStudy
+              ? correct / (5 * elapsedMinutes)
+              : snapshot.metrics.wpm,
             rawWpm: isStudy
               ? entered / (5 * elapsedMinutes)
               : snapshot.metrics.rawWpm,
@@ -354,10 +368,15 @@ export function createMockTypePX(options: MockTypePXOptions = {}): TypePX {
             correct,
             incorrect,
             extra,
+            skipped: skipped.length,
             accuracy:
               entered === 0
                 ? 0
-                : Math.max(0, (100 * (entered - errorCount)) / entered),
+                : Math.max(
+                    0,
+                    (100 * (entered + skipped.length - errorCount)) /
+                      (entered + skipped.length),
+                  ),
           },
         }
 
@@ -391,10 +410,7 @@ export function createMockTypePX(options: MockTypePXOptions = {}): TypePX {
 
       if (studyLesson) {
         snapshot = {
-          ...createStudySnapshot(
-            studyLesson,
-            `mock-study-${++sessionCounter}`,
-          ),
+          ...createStudySnapshot(studyLesson, `mock-study-${++sessionCounter}`),
           focused: snapshot.focused,
         }
         notify()
@@ -426,7 +442,7 @@ export function createMockTypePX(options: MockTypePXOptions = {}): TypePX {
     return {
       getSnapshot: () => snapshot,
       subscribe: (listener) => {
-        if (disposed) return () => { }
+        if (disposed) return () => {}
         listeners.add(listener)
         return () => {
           listeners.delete(listener)

@@ -19,7 +19,7 @@ for (const language of ['vi', 'en']) {
     page,
   }) => {
     await page.clock.install()
-    await page.goto('/')
+    await page.goto('/test')
     await page
       .getByRole('button', { name: language.toUpperCase(), exact: true })
       .click()
@@ -139,4 +139,91 @@ test('replays the ViKey marker and Backspace sequence for quyển and sách', as
   await page.keyboard.insertText('sach')
   await replaceTail('\u200c', 3, 'ách')
   await expect(input).toHaveValue(prefix + 'sách')
+})
+
+for (const language of ['VI', 'EN']) {
+  test(`keeps serving ${language} words above 500 WPM until time expires`, async ({
+    page,
+  }) => {
+    await page.clock.install()
+    await page.goto('/test')
+    await page.getByRole('button', { name: language, exact: true }).click()
+    const input = page.locator('textarea')
+    const words = page.locator('.tp-word')
+    await input.focus()
+
+    const batchSize = 22
+    const batches = 30
+    let expectedText = ''
+    for (let batch = 0; batch < batches; batch += 1) {
+      const start = batch * batchSize
+      const upcoming = (await words.allTextContents()).slice(
+        start,
+        start + batchSize,
+      )
+      expect(upcoming).toHaveLength(batchSize)
+      const text = upcoming.join(' ') + ' '
+      expectedText += text
+      await page.keyboard.insertText(text)
+      await expect(input).toHaveValue(expectedText)
+      await page.clock.fastForward(1_900)
+    }
+
+    await expect(words.nth(batches * batchSize)).toHaveAttribute(
+      'data-active',
+      'true',
+    )
+    await expect(page.getByTestId('test-result-view')).toHaveCount(0)
+    await page.clock.fastForward(3_000)
+    await expect(page.getByTestId('test-result-view')).toBeVisible()
+    const correct = new Intl.Segmenter().segment(expectedText)
+    const metrics = await page.evaluate(() => {
+      const history = JSON.parse(
+        localStorage.getItem('typepx:history') ?? '{}',
+      ).data
+      return history[0].metrics
+    })
+    expect(metrics.correct).toBe(Array.from(correct).length)
+    expect(metrics.accuracy).toBe(100)
+    expect(metrics.wpm).toBeGreaterThan(500)
+  })
+}
+
+test('scores only words sealed with Space in the 60-second Test', async ({
+  page,
+}) => {
+  await page.clock.install()
+  await page.goto('/test')
+  await expect(page.getByTestId('test-timer')).toHaveText('60')
+  const errors = page.getByTestId('test-errors')
+  const input = page.locator('textarea')
+  const [first, second] = await page.locator('.tp-word').allTextContents()
+  await input.focus()
+  await page.keyboard.insertText('!')
+  await expect(errors).toHaveText('Số lỗi 0')
+  await page.keyboard.press('Backspace')
+  await page.keyboard.insertText(first)
+  await page.keyboard.press('Space')
+  await expect(errors).toHaveText('Số lỗi 0')
+
+  await page.keyboard.insertText('!'.repeat(second.length))
+  await expect(errors).toHaveText('Số lỗi 0')
+  await page.keyboard.press('Space')
+  await expect(errors).toHaveText(`Số lỗi ${second.length}`)
+  await page.keyboard.insertText('!')
+  await page.clock.fastForward(60_000)
+  await expect(page.getByTestId('test-result-view')).toBeVisible()
+  await page.goto('/history')
+  await page.reload()
+  await expect(page.getByTestId('history-run-count')).toHaveText('1')
+  const [saved] = await page.evaluate(
+    () => JSON.parse(localStorage.getItem('typepx:history') ?? '{}').data,
+  )
+  expect(saved.elapsedMs).toBe(60_000)
+  expect(saved.metrics).toMatchObject({
+    correct: first.length + 2,
+    incorrect: second.length,
+    correctedErrors: 0,
+  })
+  expect(saved.errorsByCharacter).toEqual({ '!': second.length })
 })

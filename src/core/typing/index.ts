@@ -8,11 +8,11 @@ import type {
 } from '../../contracts'
 import { createWordStream, wordBanks } from '../../data/wordbanks'
 import { createTypingMetrics } from '../metrics'
-import { changedRange, compareText, graphemes, lockedWordPrefix } from './text'
+import { compareText, graphemes, lockedWordPrefix } from './text'
 
 const durationMs = 60_000
 const tickMs = 250
-const bufferWords = 30
+const upcomingTestWords = 60
 type TestConfig = Extract<SessionConfig, { mode: 'test' }>
 type SessionContent =
   | { mode: 'test'; bank: WordBank; random: () => number }
@@ -64,7 +64,7 @@ export function createStudySession(
     clock,
     {
       mode: 'study',
-      target: lesson.stages.join(' '),
+      target: lesson.stages.join(' ') + ' ',
     },
   )
 }
@@ -76,6 +76,7 @@ function createController(
   content: SessionContent,
 ): SessionController {
   const sessionConfig = { ...config }
+  const isTimed = content.mode === 'test'
   const listeners = new Set<() => void>()
   let snapshot: TypingSession
   let startedAt: number | null = null
@@ -108,7 +109,7 @@ function createController(
       // A deterministic shuffle can start with the same entry after reset.
       firstEntry = first === firstEntry ? nextEntry() : first
       append(firstEntry)
-      fillBuffer(bufferWords)
+      fillBuffer(upcomingTestWords)
     } else {
       append(content.target)
     }
@@ -122,7 +123,7 @@ function createController(
       preview: null,
       caret: 0,
       focused,
-      remainingMs: content.mode === 'test' ? durationMs : null,
+      remainingMs: isTimed ? durationMs : null,
       metrics: tracker.summarize(0, { correct: 0, incorrect: 0, extra: 0 }),
       marks: Array.from(
         {
@@ -150,7 +151,7 @@ function createController(
       ...next,
       phase: 'finished',
       preview: null,
-      remainingMs: content.mode === 'test' ? 0 : null,
+      remainingMs: isTimed ? 0 : null,
       result: {
         id: next.id,
         config: sessionConfig,
@@ -158,7 +159,7 @@ function createController(
         endedAt: new Date(endedAt).toISOString(),
         elapsedMs,
         metrics: next.metrics,
-        samples: tracker.sample(elapsedMs, content.mode === 'study'),
+        samples: tracker.sample(elapsedMs, !isTimed),
         errorsByCharacter: tracker.getErrorsByCharacter(),
       },
     })
@@ -245,20 +246,19 @@ function createController(
         return
       }
       const oldWordCount = words.length
-      const { accepted, marks, word, position, correct, incorrect, extra } =
-        compareText(
-          input,
-          words,
-          content.mode === 'test' ? () => append(nextEntry()) : undefined,
-        )
-      const caret = accepted.length
+      const { accepted, marks, word, position, skipped } = compareText(
+        input,
+        words,
+        isTimed ? () => append(nextEntry()) : undefined,
+      )
+      const caret = marks.length
       const nextValue = accepted.join('')
       if (nextValue === snapshot.committed) {
         if (snapshot.preview !== null) publish({ ...snapshot, preview: null })
         return
       }
 
-      if (content.mode === 'test') fillBuffer(word + bufferWords)
+      if (isTimed) fillBuffer(word + upcomingTestWords)
       const pending =
         Math.max(0, words[word].length - position) +
         words
@@ -266,38 +266,52 @@ function createController(
           .reduce((length, next) => length + 1 + next.length, 0)
       for (let index = 0; index < pending; index += 1) marks.push('pending')
 
-      const { start, beforeEnd, afterEnd } = changedRange(committed, accepted)
-      const sameLengthEdit = beforeEnd === afterEnd
-      let corrected = 0
-      for (let index = start; index < beforeEnd; index += 1) {
-        if (sameLengthEdit && committed[index] === accepted[index]) continue
-        const mark = snapshot.marks[index]
-        if (mark === 'incorrect' || mark === 'extra') corrected += 1
-      }
-      let addedCorrect = 0
-      const mistakes: string[] = []
-      for (let index = start; index < afterEnd; index += 1) {
-        if (sameLengthEdit && committed[index] === accepted[index]) continue
-        if (marks[index] === 'correct') addedCorrect += 1
-        else mistakes.push(accepted[index])
-      }
-      committed = accepted
       if (startedAt === null) {
         startedAt = now
-        if (content.mode === 'test') {
+        if (isTimed) {
           deadline = now + durationMs
           scheduleTick(snapshot.id, durationMs)
         }
       }
       const remainingMs = deadline === null ? null : deadline - now
       const elapsed = now - startedAt
-      tracker.record(elapsed, addedCorrect, mistakes, corrected)
-      const lessonFinished = content.mode === 'study' && pending === 0
-      const metrics = tracker.summarize(
-        elapsed,
-        { correct, incorrect, extra },
-        lessonFinished,
+      // A group only contributes to the score once its Space is accepted.
+      const start = committed.lastIndexOf(' ') + 1
+      const end = accepted.lastIndexOf(' ') + 1
+      const previouslySkipped = snapshot.metrics.skipped
+      const newMarks = marks.slice(
+        start + previouslySkipped,
+        end + skipped.length,
       )
+      const mistakes: string[] = []
+      let inputIndex = start
+      let addedCorrect = 0
+      const counts = {
+        correct: snapshot.metrics.correct,
+        incorrect: snapshot.metrics.incorrect,
+        extra: snapshot.metrics.extra,
+      }
+      for (const mark of newMarks) {
+        if (mark === 'skipped') continue
+        const character = accepted[inputIndex++]
+        if (mark === 'correct') {
+          addedCorrect += 1
+        } else if (mark === 'incorrect' || mark === 'extra') {
+          counts[mark] += 1
+          mistakes.push(character)
+        }
+      }
+      counts.correct += addedCorrect
+      tracker.record(
+        elapsed,
+        addedCorrect,
+        mistakes,
+        0,
+        skipped.slice(previouslySkipped),
+      )
+      committed = accepted
+      const completed = !isTimed && pending === 0
+      const metrics = tracker.summarize(elapsed, counts, completed)
       const next: TypingSession = {
         ...snapshot,
         phase: 'running',
@@ -309,7 +323,7 @@ function createController(
         remainingMs,
         metrics,
       }
-      if (lessonFinished) {
+      if (completed) {
         finish(next, elapsed, clock.wallNow())
       } else {
         publish(next)

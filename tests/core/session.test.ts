@@ -48,11 +48,11 @@ describe('C01 session', () => {
       caret: 1,
       remainingMs: 60_000,
       metrics: {
-        entered: 1,
-        correct: 1,
+        entered: 0,
+        correct: 0,
         incorrect: 0,
         correctedErrors: 0,
-        accuracy: 100,
+        accuracy: 0,
       },
     })
     commit('á')
@@ -138,27 +138,27 @@ describe('C01 session', () => {
     const { session, commit } = setup()
     commit('  ax  b a')
     expect(session.getSnapshot()).toMatchObject({
-      committed: 'ax ba',
-      caret: 5,
-      metrics: { correct: 3, incorrect: 1, extra: 1, entered: 5 },
+      committed: 'ax b a',
+      caret: 7,
+      metrics: { correct: 3, incorrect: 1, extra: 1, skipped: 1, entered: 5 },
     })
     expect(session.getSnapshot().marks.slice(0, 6)).toEqual([
       'incorrect',
       'extra',
       'correct',
       'correct',
+      'skipped',
       'correct',
-      'pending',
     ])
     const locked = session.getSnapshot()
     commit('á ba')
     expect(session.getSnapshot()).toBe(locked)
-    commit('ax ')
-    commit('ax')
-    expect(session.getSnapshot().committed).toBe('ax ')
+    commit('ax b ')
+    commit('ax b')
+    expect(session.getSnapshot().committed).toBe('ax b ')
     session.dispatch({ type: 'composition', value: 'á ' })
     expect(session.getSnapshot().preview).toBeNull()
-    commit('ax b')
+    commit('ax b trú')
     expect(session.getSnapshot().metrics).toMatchObject({
       incorrect: 1,
       extra: 1,
@@ -185,7 +185,7 @@ describe('C01 session', () => {
     expect(next.metrics.correct).toBe(next.caret)
     expect(
       next.target.split(' ').length - next.committed.trim().split(' ').length,
-    ).toBeGreaterThanOrEqual(30)
+    ).toBeGreaterThanOrEqual(60)
   })
 })
 

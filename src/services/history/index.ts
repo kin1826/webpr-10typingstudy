@@ -27,7 +27,9 @@ function isTestResult(value: unknown): value is TypingResult {
     value.config.language !== value.language ||
     typeof value.endedAt !== 'string' ||
     !Number.isFinite(Date.parse(value.endedAt)) ||
-    value.elapsedMs !== 60_000 ||
+    !finiteNumber(value.elapsedMs) ||
+    (value.config.format !== 'words' &&
+      (value.config.format !== undefined || value.elapsedMs !== 60_000)) ||
     !isRecord(value.metrics)
   )
     return false
@@ -56,7 +58,7 @@ function isTestResult(value: unknown): value is TypingResult {
     samples.every(
       (sample: unknown) =>
         isRecord(sample) &&
-        count(sample.elapsedMs) &&
+        finiteNumber(sample.elapsedMs) &&
         sample.elapsedMs > 0 &&
         sample.elapsedMs <= elapsedMs &&
         finiteNumber(sample.wpm) &&

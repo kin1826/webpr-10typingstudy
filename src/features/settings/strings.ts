@@ -13,7 +13,8 @@ export interface UIStrings {
   settingsClose: string
   settingsTitle: string
   settingSound: string
-  settingSoundHint: string
+  settingSoundProfile: string
+  soundProfileNames: readonly [string, string]
   settingFontSize: string
   settingLines: string
   settingShowInput: string
@@ -65,6 +66,7 @@ export interface UIStrings {
   studyGuideStep2Title: string
   studyGuideStep3Title: string
   studyGuideStep3Prefix: string
+  studyGuideConfirmGroups: string
   studyGuideEscHint: string
   studyInputAreaLabel: string
   studyKeyboardLabel: string
@@ -164,7 +166,8 @@ const VI_STRINGS: UIStrings = {
   settingsClose: 'Đóng cài đặt',
   settingsTitle: 'Cài đặt Test',
   settingSound: 'Âm thanh gõ phím',
-  settingSoundHint: 'Phát tiếng nhẹ khi nhập hợp lệ',
+  settingSoundProfile: 'Kiểu âm thanh',
+  soundProfileNames: ['Âm thanh 1', 'Âm thanh 2'],
   settingFontSize: 'Cỡ chữ',
   settingLines: 'Số dòng hiển thị',
   settingShowInput: 'Hiển thị vùng nhập',
@@ -221,6 +224,7 @@ const VI_STRINGS: UIStrings = {
     'Đặt hai bàn tay lên hàng cơ sở (A S D F và J K L ;), cảm nhận gờ nổi ở F và J trước khi gõ.',
   studyGuideStep2Title: 'Ngón dùng cho từng phím',
   studyGuideStep3Title: 'Ví dụ trong bài',
+  studyGuideConfirmGroups: 'Nhấn Space sau mỗi cụm, kể cả cụm cuối.',
   studyGuideStep3Prefix: 'Gõ thử chuỗi mở đầu của bài:',
   studyGuideEscHint: 'Nhấn Esc để đóng và gõ tiếp',
   studyInputAreaLabel: 'Vùng nhập bài luyện gõ 10 ngón',
@@ -336,7 +340,8 @@ const EN_STRINGS: UIStrings = {
   settingsClose: 'Close settings',
   settingsTitle: 'Test settings',
   settingSound: 'Key sound',
-  settingSoundHint: 'Play a soft click on valid key input',
+  settingSoundProfile: 'Sound profile',
+  soundProfileNames: ['Sound 1', 'Sound 2'],
   settingFontSize: 'Font size',
   settingLines: 'Visible lines',
   settingShowInput: 'Show input box',
@@ -393,6 +398,8 @@ const EN_STRINGS: UIStrings = {
     'Rest both hands on the home row (A S D F and J K L ;) and locate the tactile bumps on F and J before typing.',
   studyGuideStep2Title: 'Finger for each key',
   studyGuideStep3Title: 'Lesson example',
+  studyGuideConfirmGroups:
+    'Press Space after each group, including the last one.',
   studyGuideStep3Prefix: 'Sample sequence from this lesson:',
   studyGuideEscHint: 'Press Esc to close and resume typing',
   studyInputAreaLabel: 'Ten-finger typing lesson input area',

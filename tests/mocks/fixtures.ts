@@ -14,6 +14,7 @@ export const DEFAULT_MOCK_SETTINGS: UserSettings = {
   language: 'vi',
   theme: 'light',
   sound: false,
+  soundProfile: 'blue',
   fontSize: 3,
   lines: 3,
   showInput: false,

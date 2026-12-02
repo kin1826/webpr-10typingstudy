@@ -47,7 +47,7 @@ export function buildDisplayWords(
 
     const targetChar = targetGraphemes[targetIdx] ?? ''
     targetIdx += 1
-    if (mark !== 'pending') {
+    if (mark !== 'pending' && mark !== 'skipped') {
       committedIdx += 1
     }
     if (targetChar !== '') {

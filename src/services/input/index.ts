@@ -6,11 +6,16 @@ const compositionInput = /Composition/
 const rewriteMarkers = /[\u200c\u202f]/gu
 const rewriteIdleMs = 80
 
-export const bindTypingInput: BindTypingInput = (element, session) => {
+export const bindTypingInput: BindTypingInput = (
+  element,
+  session,
+  studyLanguage,
+) => {
   const { config, id } = session.getSnapshot()
   // Vietnamese keyboards can rewrite a vowel through separate delete and
   // insert events. Both events must use the browser's selection.
-  const nativeWordEditing = config.mode === 'test' && config.language === 'vi'
+  const language = config.mode === 'test' ? config.language : studyLanguage
+  const nativeWordEditing = language === 'vi'
   let sessionId = id
   let composing = false
   // An OS composition can finish after the controller has reset or expired.

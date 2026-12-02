@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { NavLink, Outlet } from 'react-router'
+import { NavLink, Outlet, matchPath, useLocation } from 'react-router'
 import { Moon, Settings, Sun } from 'lucide-react'
 import '../../styles/global.css'
 import { useServices } from '../../app/services'
@@ -17,9 +17,15 @@ import {
   SettingsProvider,
   getUIStrings,
 } from '../../features/settings'
+import { SelectionIndicator } from '../SelectionIndicator'
 import { BrandMark } from './BrandMark'
 
 const LANGUAGES: readonly Language[] = ['vi', 'en']
+const MODE_LINKS = [
+  { path: '/test', label: 'navTest' },
+  { path: '/study', label: 'navStudy' },
+  { path: '/games', label: 'navGames' },
+] as const
 
 export function AppShell({ children }: { children?: ReactNode }) {
   const services = useServices()
@@ -30,6 +36,10 @@ export function AppShell({ children }: { children?: ReactNode }) {
   const settingsButtonRef = useRef<HTMLButtonElement>(null)
   const settingsPanelId = useId()
   const strings = getUIStrings(settings.language)
+  const { pathname } = useLocation()
+  const activeMode = MODE_LINKS.findIndex(({ path }) =>
+    matchPath({ path, end: false }, pathname),
+  )
 
   useEffect(() => {
     document.documentElement.dataset.theme = settings.theme
@@ -90,16 +100,22 @@ export function AppShell({ children }: { children?: ReactNode }) {
             </NavLink>
 
             <nav aria-label={strings.navLabel} className="tp-nav">
-              <NavLink to="/test" className="tp-nav-link">
-                {strings.navTest}
-              </NavLink>
-              <NavLink to="/study" className="tp-nav-link">
-                {strings.navStudy}
-              </NavLink>
-              <NavLink to="/games" className="tp-nav-link">
-                {strings.navGames}
-              </NavLink>
-              <NavLink to="/history" className="tp-nav-link">
+              <div className="tp-segmented tp-mode-nav">
+                <SelectionIndicator index={activeMode} />
+                {MODE_LINKS.map(({ path, label }) => (
+                  <NavLink
+                    key={path}
+                    to={path}
+                    className="tp-nav-link tp-mode-link"
+                  >
+                    {strings[label]}
+                  </NavLink>
+                ))}
+              </div>
+              <NavLink
+                to="/history"
+                className="tp-nav-link tp-history-nav-link"
+              >
                 {strings.navHistory}
               </NavLink>
             </nav>
@@ -108,8 +124,11 @@ export function AppShell({ children }: { children?: ReactNode }) {
               <div
                 role="group"
                 aria-label={strings.langGroupLabel}
-                className="tp-lang-group"
+                className="tp-segmented tp-header-language"
               >
+                <SelectionIndicator
+                  index={LANGUAGES.indexOf(settings.language)}
+                />
                 {LANGUAGES.map((lang) => {
                   const active = settings.language === lang
                   return (

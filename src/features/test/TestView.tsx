@@ -83,8 +83,6 @@ export function TestView() {
     id: string
     committed: string
     preview: string | null
-    incorrect: number
-    extra: number
   } | null>(null)
 
   const [keyboardFocused, setKeyboardFocused] = useState(false)
@@ -125,8 +123,6 @@ export function TestView() {
       id: session.id,
       committed: session.committed,
       preview: session.preview,
-      incorrect: session.metrics.incorrect,
-      extra: session.metrics.extra,
     }
     lastFeedbackRef.current = current
 
@@ -138,18 +134,14 @@ export function TestView() {
       session.preview !== prev.preview && session.preview !== null
     if (!committedChanged && !previewChanged) return
 
-    const isError =
-      session.metrics.incorrect > prev.incorrect ||
-      session.metrics.extra > prev.extra
-    playKeystrokeSound(isError)
+    playKeystrokeSound(settings.soundProfile)
   }, [
     session.id,
     session.phase,
     session.committed,
     session.preview,
-    session.metrics.incorrect,
-    session.metrics.extra,
     settings.sound,
+    settings.soundProfile,
   ])
 
   const finishedResult = isFinished ? session.result : null
@@ -173,6 +165,9 @@ export function TestView() {
     0,
     Math.ceil((session.remainingMs ?? 60000) / 1000),
   )
+
+  const errors =
+    session.metrics.incorrect + session.metrics.extra + session.metrics.skipped
 
   const focusInput = () => {
     textareaRef.current?.focus()
@@ -225,14 +220,20 @@ export function TestView() {
         {strings.navTest}
       </h1>
 
-      <p
-        className="tp-timer"
-        data-phase={session.phase}
-        aria-label={`${remainingSeconds}s`}
-        data-testid="test-timer"
-      >
-        {remainingSeconds}
-      </p>
+      <div className="tp-test-status">
+        <p
+          className="tp-timer"
+          data-phase={session.phase}
+          aria-label={`${remainingSeconds}s`}
+          data-testid="test-timer"
+        >
+          {remainingSeconds}
+        </p>
+        <p className="tp-test-errors" data-testid="test-errors">
+          {strings.studyErrorsLabel}{' '}
+          <span className="tp-mono-num">{errors}</span>
+        </p>
+      </div>
 
       <div
         className="tp-typing-region"

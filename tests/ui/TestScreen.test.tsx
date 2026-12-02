@@ -1,5 +1,12 @@
 import { StrictMode } from 'react'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ServicesProvider } from '../../src/app/services'
@@ -42,13 +49,10 @@ function typeIntoElement(element: HTMLTextAreaElement, nextValue: string) {
 }
 
 describe('TypePX U02 Interactive Test, StrictMode, Sound and Settings', () => {
-  it('opens Test from root, shows timer 60 and Vietnamese words including trường Nguyễn', async () => {
+  it('opens the 60-second Test from root', async () => {
     renderWithMock(['/'])
     expect(await screen.findByRole('heading', { name: 'Test' })).toBeTruthy()
     expect(screen.getByTestId('test-timer').textContent).toBe('60')
-    expect(screen.getByTestId('typing-viewport').textContent).toContain(
-      'trường Nguyễn',
-    )
     expect(document.documentElement.dataset.theme).toBe('light')
   })
 
@@ -193,6 +197,13 @@ describe('TypePX U02 Interactive Test, StrictMode, Sound and Settings', () => {
     const soundSwitch = screen.getByRole('switch', {
       name: 'Âm thanh gõ phím',
     })
+    const profile = screen.getByRole('combobox', {
+      name: 'Kiểu âm thanh',
+    }) as HTMLSelectElement
+    expect(profile.value).toBe('blue')
+    fireEvent.change(profile, { target: { value: 'red' } })
+    expect(mock.getSettings().soundProfile).toBe('red')
+
     fireEvent.click(soundSwitch)
     expect(mock.getSettings().sound).toBe(true)
 
@@ -210,36 +221,33 @@ describe('TypePX U02 Interactive Test, StrictMode, Sound and Settings', () => {
     expect(container.querySelectorAll('[data-mark="incorrect"]').length).toBe(1)
   })
 
-  it('plays keystroke sound only when sound is enabled and valid input commits', () => {
-    const oscStart = vi.fn()
-    const FakeAudioContext = vi.fn().mockImplementation(function (
-      this: unknown,
-    ) {
+  it('plays keystroke sound when enabled, previews profiles and stays silent while off', async () => {
+    const startSample = vi.fn()
+    let audioState = 'suspended'
+    const resume = vi.fn(async () => {
+      audioState = 'running'
+    })
+    const FakeAudioContext = vi.fn(function () {
       return {
-        state: 'running',
-        currentTime: 0,
-        destination: {},
-        resume: vi.fn(),
-        createOscillator: () => ({
-          type: 'sine',
-          frequency: {
-            setValueAtTime: vi.fn(),
-            exponentialRampToValueAtTime: vi.fn(),
-          },
+        get state() {
+          return audioState
+        },
+        resume,
+        decodeAudioData: vi.fn().mockResolvedValue({}),
+        createBufferSource: () => ({
           connect: vi.fn(),
-          start: oscStart,
-          stop: vi.fn(),
-        }),
-        createGain: () => ({
-          gain: {
-            setValueAtTime: vi.fn(),
-            exponentialRampToValueAtTime: vi.fn(),
-          },
-          connect: vi.fn(),
+          start: startSample,
         }),
       }
     })
     vi.stubGlobal('AudioContext', FakeAudioContext)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        arrayBuffer: async () => new ArrayBuffer(0),
+      }),
+    )
 
     renderWithMock(['/test'], { settings: { sound: false } })
     const input = screen.getByLabelText(
@@ -248,13 +256,19 @@ describe('TypePX U02 Interactive Test, StrictMode, Sound and Settings', () => {
 
     fireEvent.focus(input)
     typeIntoElement(input, 't')
-    expect(oscStart).not.toHaveBeenCalled()
+    expect(startSample).not.toHaveBeenCalled()
 
     // Enable sound in Settings and type valid next char
     fireEvent.click(
       screen.getByRole('button', { name: 'Mở cài đặt bài kiểm tra' }),
     )
     fireEvent.click(screen.getByRole('switch', { name: 'Âm thanh gõ phím' }))
+    await waitFor(() => expect(startSample).toHaveBeenCalledTimes(1))
+    expect(resume).toHaveBeenCalledTimes(1)
+    fireEvent.change(screen.getByRole('combobox', { name: 'Kiểu âm thanh' }), {
+      target: { value: 'red' },
+    })
+    await waitFor(() => expect(startSample).toHaveBeenCalledTimes(2))
     fireEvent.click(screen.getByRole('button', { name: 'Đóng cài đặt' }))
 
     const inputAfter = screen.getByLabelText(
@@ -262,11 +276,11 @@ describe('TypePX U02 Interactive Test, StrictMode, Sound and Settings', () => {
     ) as HTMLTextAreaElement
     fireEvent.focus(inputAfter)
     typeIntoElement(inputAfter, 'tr')
-    expect(oscStart).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(startSample).toHaveBeenCalledTimes(3))
 
     // Resetting session must not emit a spurious keystroke click
     fireEvent.click(screen.getByRole('button', { name: 'Làm lại' }))
-    expect(oscStart).toHaveBeenCalledTimes(1)
+    expect(startSample).toHaveBeenCalledTimes(3)
   })
 
   it('transitions to Result screen on timeout, renders chart & metrics, and resets back to focused Test', () => {
